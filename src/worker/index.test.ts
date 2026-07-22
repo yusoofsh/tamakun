@@ -1,9 +1,25 @@
 import { describe, expect, it } from "vitest"
 import worker from "./index"
 
-const env = {} as never
+function asyncEnv() {
+  const messages: unknown[] = []
+  let state: unknown
+  const coordinator = {
+    fetch: async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.body) state = JSON.parse(String(init.body))
+      return new Response(JSON.stringify(state), { status: 201 })
+    },
+  }
+  return {
+    messages,
+    env: {
+      BATCH_QUEUE: { sendBatch: async (batch: Iterable<unknown>) => messages.push(...batch) },
+      DRY_RUN_JOBS: { idFromName: (id: string) => id, get: () => coordinator },
+    } as never,
+  }
+}
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: unknown, env = {} as never) {
   return worker.fetch(
     new Request(`https://example.test${path}`, {
       method: "POST",
@@ -17,16 +33,17 @@ async function post(path: string, body: unknown) {
 
 describe("Worker API", () => {
   it("returns a complete dry-run proof", async () => {
+    const { env, messages } = asyncEnv()
     const response = await post("/bulksendmail/api/dry-run", {
       subject: "Hello {{name}}",
       body: "Hi {{name}}",
-    })
+    }, env)
     const body = await response.json()
 
-    expect(response.status).toBe(200)
-    expect(body).toMatchObject({ processed: 1_000_000, personalized: 1_000_000 })
-    expect(body.samples).toHaveLength(3)
-  }, 15_000)
+    expect(response.status).toBe(202)
+    expect(body).toMatchObject({ status: "queued", totalBatches: 20, batchSize: 50_000 })
+    expect(messages).toHaveLength(20)
+  })
 
   it("returns the documented validation error shape", async () => {
     const response = await post("/bulksendmail/api/dry-run", { subject: "", body: "No placeholder" })
@@ -58,8 +75,8 @@ describe("Worker API", () => {
   })
 
   it("redirects the bare host and rejects unrelated paths", async () => {
-    const root = await worker.fetch(new Request("https://example.test/"), env, {})
-    const unknown = await worker.fetch(new Request("https://example.test/nope"), env, {})
+    const root = await worker.fetch(new Request("https://example.test/"), {}, {})
+    const unknown = await worker.fetch(new Request("https://example.test/nope"), {}, {})
 
     expect(root.status).toBe(302)
     expect(root.headers.get("location")).toBe("/bulksendmail/")

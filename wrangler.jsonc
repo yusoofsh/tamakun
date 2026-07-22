@@ -4,6 +4,26 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-07-22",
   "compatibility_flags": ["nodejs_compat"],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["DryRunJob"] }
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "DRY_RUN_JOBS", "class_name": "DryRunJob" }
+    ]
+  },
+  "queues": {
+    "producers": [
+      { "binding": "BATCH_QUEUE", "queue": "bulksendmail-batches" }
+    ],
+    "consumers": [
+      {
+        "queue": "bulksendmail-batches",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1
+      }
+    ]
+  },
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",

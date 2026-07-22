@@ -19,6 +19,8 @@ import { Textarea } from "@/components/ui/textarea"
 import type { DryRunResult } from "./worker/dry-run"
 
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
+type JobProgress = { status: "queued" | "running" | "complete" | "failed"; totalBatches: number; completedBatches: number; processed: number; personalized: number; result?: DryRunResult; error?: ApiError }
+type AsyncDryRunResponse = { jobId: string; status: "queued"; totalBatches: number; batchSize: number; statusUrl: string; eventsUrl: string }
 
 const initialSubject = "{{name}}, see your whole operation clearly"
 const previewRecipientName = "Noura Al-Salem"
@@ -41,12 +43,66 @@ function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US").format(value)
 }
 
+async function pollJob(statusUrl: string, onProgress: (progress: JobProgress) => void): Promise<DryRunResult> {
+  for (let attempt = 0; attempt < 240; attempt += 1) {
+    const response = await fetch(statusUrl)
+    const state = (await response.json()) as JobProgress | { ok: false; error: ApiError }
+    if (!response.ok || "ok" in state) throw ("error" in state ? state.error : { code: "JOB_STATUS_ERROR", message: "Could not retrieve job progress." })
+    onProgress(state)
+    if (state.status === "complete" && state.result) return state.result
+    if (state.status === "failed") throw state.error ?? { code: "JOB_FAILED", message: "The batch job failed." }
+    await new Promise((resolve) => window.setTimeout(resolve, 500))
+  }
+  throw { code: "JOB_TIMEOUT", message: "The batch job did not finish within the expected time." } satisfies ApiError
+}
+
+function watchJob(job: AsyncDryRunResponse, onProgress: (progress: JobProgress) => void): Promise<DryRunResult> {
+  if (typeof WebSocket === "undefined") return pollJob(job.statusUrl, onProgress)
+
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let fallbackTimer: number | undefined
+    let socket: WebSocket | undefined
+    const fallback = () => {
+      if (settled) return
+      socket?.close()
+      void pollJob(job.statusUrl, onProgress).then(resolve, reject)
+    }
+
+    try {
+      const eventsUrl = new URL(job.eventsUrl, window.location.href)
+      eventsUrl.protocol = eventsUrl.protocol === "https:" ? "wss:" : "ws:"
+      socket = new WebSocket(eventsUrl)
+      fallbackTimer = window.setTimeout(fallback, 1_500)
+      socket.onmessage = (event) => {
+        const envelope = JSON.parse(String(event.data)) as { state?: JobProgress }
+        if (!envelope.state) return
+        onProgress(envelope.state)
+        if (envelope.state.status === "complete" && envelope.state.result) {
+          settled = true
+          if (fallbackTimer) window.clearTimeout(fallbackTimer)
+          socket?.close()
+          resolve(envelope.state.result)
+        } else if (envelope.state.status === "failed") {
+          settled = true
+          if (fallbackTimer) window.clearTimeout(fallbackTimer)
+          reject(envelope.state.error ?? { code: "JOB_FAILED", message: "The batch job failed." })
+        }
+      }
+      socket.onerror = fallback
+    } catch {
+      fallback()
+    }
+  })
+}
+
 export default function App() {
   const [subject, setSubject] = useState(initialSubject)
   const [body, setBody] = useState(initialBody)
   const [result, setResult] = useState<DryRunResult | null>(null)
   const [error, setError] = useState<ApiError | null>(null)
   const [busy, setBusy] = useState(false)
+  const [progress, setProgress] = useState<JobProgress | null>(null)
 
   const previewSubject = useMemo(() => personalize(subject), [subject])
   const previewBody = useMemo(() => personalize(body), [body])
@@ -55,6 +111,7 @@ export default function App() {
     setBusy(true)
     setError(null)
     setResult(null)
+    setProgress(null)
 
     try {
       const response = await fetch("/bulksendmail/api/dry-run", {
@@ -62,14 +119,17 @@ export default function App() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ subject, body }),
       })
-      const payload = (await response.json()) as DryRunResult | { ok: false; error: ApiError }
+      const payload = (await response.json()) as DryRunResult | AsyncDryRunResponse | { ok: false; error: ApiError }
       if (!response.ok || "ok" in payload) {
         setError("error" in payload ? payload.error : { code: "UNKNOWN_ERROR", message: "The dry run failed." })
+      } else if ("jobId" in payload) {
+        setProgress({ status: payload.status, totalBatches: payload.totalBatches, completedBatches: 0, processed: 0, personalized: 0 })
+        setResult(await watchJob(payload, setProgress))
       } else {
         setResult(payload)
       }
-    } catch {
-      setError({ code: "NETWORK_ERROR", message: "Could not reach the dry-run Worker. Try again." })
+    } catch (caught) {
+      setError(caught && typeof caught === "object" && "code" in caught ? caught as ApiError : { code: "NETWORK_ERROR", message: "Could not reach the dry-run Worker. Try again." })
     } finally {
       setBusy(false)
     }
@@ -202,7 +262,7 @@ export default function App() {
               <Card className="border-border/80 shadow-sm">
                 <CardHeader>
                   <CardTitle id="run-heading">Run &amp; result</CardTitle>
-                  <CardDescription>Process the complete synthetic audience and inspect the proof returned by the Worker.</CardDescription>
+                  <CardDescription>Queue twenty batch jobs, watch their progress in realtime, and inspect the proof returned by the coordinator.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                   <div className="flex flex-col gap-3 sm:flex-row">
@@ -222,6 +282,19 @@ export default function App() {
                       <AlertTitle>{error.code}</AlertTitle>
                       <AlertDescription>{error.message}</AlertDescription>
                     </Alert>
+                  )}
+
+                  {busy && progress && (
+                    <div aria-live="polite" className="rounded-xl border bg-muted/20 p-4">
+                      <div className="flex items-center justify-between gap-3 text-sm">
+                        <span className="font-medium">{progress.status === "queued" ? "Queued batch jobs" : "Processing batch jobs"}</span>
+                        <span className="tabular-nums text-muted-foreground">{progress.completedBatches}/{progress.totalBatches} complete</span>
+                      </div>
+                      <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Dry-run batch progress" aria-valuemin={0} aria-valuemax={progress.totalBatches} aria-valuenow={progress.completedBatches}>
+                        <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(2, (progress.completedBatches / progress.totalBatches) * 100)}%` }} />
+                      </div>
+                      <p className="mt-2 text-xs text-muted-foreground">{formatNumber(progress.processed)} synthetic recipients personalized so far.</p>
+                    </div>
                   )}
 
                   {result && (
@@ -257,12 +330,12 @@ export default function App() {
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-muted-foreground">The rehearsal loop</p>
               <h2 id="how-it-works-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete dry run in three contained steps. The Worker proves the message without storing recipients or sending a campaign.</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete asynchronous dry run in three contained steps. A queue fans out twenty 50,000-recipient jobs while a Durable Object aggregates live progress—without storing recipients or sending a campaign.</p>
             </div>
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
               {[
                 [PencilLine, "Compose", "Write a subject and body with the exact {{name}} token."],
-                [Cpu, "Personalize", "The Worker streams one million deterministic recipients through the template."],
+                [Cpu, "Personalize", "Queue consumers run twenty 50,000-recipient batches across Worker executions."],
                 [BadgeCheck, "Verify", "Inspect metrics, checksum, and fixed samples from the same invocation."],
               ].map(([Icon, title, description], index) => (
                 <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
@@ -287,21 +360,21 @@ export default function App() {
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">The Worker rejects malformed JSON and enforces a 1–200 character subject, a 1–5,000 character body, and the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> placeholder before processing begins.</p>
               </article>
               <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Single-pass runtime</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Batch runtime</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium">
-                  {['Validate', 'Generate index', 'Personalize', 'Hash record', 'Return proof'].map((label, index) => <span key={label} className="flex items-center gap-2"><span className="rounded-md border bg-background px-2.5 py-1.5">{index + 1}. {label}</span>{index < 4 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />}</span>)}
+                  {['Validate', 'Enqueue 20', 'Run batches', 'Stream status', 'Aggregate proof'].map((label, index) => <span key={label} className="flex items-center gap-2"><span className="rounded-md border bg-background px-2.5 py-1.5">{index + 1}. {label}</span>{index < 4 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />}</span>)}
                 </div>
-                <p className="mt-4 text-sm leading-6 text-muted-foreground">Each synthetic name and <code className="rounded bg-muted px-1 text-xs">example.invalid</code> address is derived from its index. The loop retains only counters, the rolling 32-bit FNV-1a hash, and samples at indexes 1, 500,000, and 1,000,000.</p>
+                <p className="mt-4 text-sm leading-6 text-muted-foreground">Each job derives names and <code className="rounded bg-muted px-1 text-xs">example.invalid</code> addresses from its index. The coordinator retains only counters, batch digests, and samples at indexes 1, 500,000, and 1,000,000.</p>
               </article>
               <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Verification math</p>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">For every personalized record, the Worker encodes <code className="rounded bg-muted px-1 text-xs">index · name · email · subject · body</code>, then updates one deterministic hash:</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">Each batch encodes <code className="rounded bg-muted px-1 text-xs">index · name · email · subject · body</code> into a deterministic FNV-1a digest. The coordinator folds the twenty ordered batch digests into the final proof:</p>
                 <pre className="mt-3 overflow-x-auto rounded-lg border bg-background p-4 text-xs leading-6 text-foreground"><code>{"hash ^= byte\nhash = (hash × 0x01000193) mod 2³²"}</code></pre>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">The checksum changes when the content changes, making the response independently comparable without persisting the audience.</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">The checksum changes when content changes, making asynchronous results independently comparable without persisting the audience.</p>
               </article>
               <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Safety boundary</p>
-                <p className="mt-3 text-sm leading-6 text-muted-foreground">This release is rehearsal-only: no recipient list, campaign history, queue, or database is written. The “Send test” action remains disabled until an explicitly configured, binding-locked destination and operator authorization exist.</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">The queue carries templates and index ranges, while the Durable Object stores only job progress and proof metadata. No recipient list, campaign history, or database is written. “Send test” remains disabled until an explicitly configured, binding-locked destination and operator authorization exist.</p>
               </article>
             </div>
           </section>

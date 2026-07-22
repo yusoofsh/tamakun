@@ -1,10 +1,22 @@
-import { runDryRun, validateDryRunInput, type DryRunInput } from "./dry-run"
+import { BATCH_COUNT, BATCH_SIZE, runDryRunBatch, validateDryRunInput, type DryRunBatchInput, type DryRunInput } from "./dry-run"
+import { DryRunJob, type DryRunJobState } from "./job-coordinator"
 
 const PREFIX = "/bulksendmail"
 
 type JsonError = {
   ok: false
   error: { code: string; message: string; fields?: Record<string, string> }
+}
+
+type BatchMessage = DryRunBatchInput & { jobId: string }
+type QueueLike<T> = { sendBatch(messages: Iterable<{ body: T; contentType?: "json" }>): Promise<unknown> }
+type DurableObjectStubLike = { fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> }
+type DurableObjectNamespaceLike = { idFromName(name: string): string; get(id: string): DurableObjectStubLike }
+type MessageBatchLike<T> = { messages: ReadonlyArray<{ body: T; ack(): void; retry(options?: { delaySeconds?: number }): void }>; retryAll(options?: { delaySeconds?: number }): void }
+type RuntimeEnv = {
+  ASSETS?: { fetch: (request: Request) => Promise<Response> }
+  BATCH_QUEUE?: QueueLike<BatchMessage>
+  DRY_RUN_JOBS?: DurableObjectNamespaceLike
 }
 
 function json(value: unknown, status = 200): Response {
@@ -19,7 +31,15 @@ function errorResponse(status: number, code: string, message: string, fields?: R
   return json(error, status)
 }
 
-async function handleDryRun(request: Request): Promise<Response> {
+function jobUrls(request: Request, jobId: string) {
+  const origin = new URL(request.url).origin
+  return {
+    statusUrl: `${origin}${PREFIX}/api/dry-run/${jobId}`,
+    eventsUrl: `${origin}${PREFIX}/api/dry-run/${jobId}/events`,
+  }
+}
+
+async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response> {
   if (request.method !== "POST") {
     return errorResponse(405, "METHOD_NOT_ALLOWED", "Use POST for this endpoint.")
   }
@@ -36,11 +56,48 @@ async function handleDryRun(request: Request): Promise<Response> {
     return errorResponse(400, "VALIDATION_ERROR", "Please correct the highlighted fields.", validation.fields)
   }
 
+  if (!env.BATCH_QUEUE || !env.DRY_RUN_JOBS) {
+    return errorResponse(503, "ASYNC_NOT_CONFIGURED", "Batch processing is not configured yet.")
+  }
+
   try {
-    return json(runDryRun(input as DryRunInput))
+    const jobId = crypto.randomUUID()
+    const urls = jobUrls(request, jobId)
+    const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(jobId))
+    const state: DryRunJobState = {
+      jobId,
+      status: "queued",
+      totalBatches: BATCH_COUNT,
+      completedBatches: 0,
+      processed: 0,
+      personalized: 0,
+      startedAt: Date.now(),
+      samples: {},
+      batchResults: {},
+    }
+    await coordinator.fetch("https://job/init", { method: "POST", body: JSON.stringify(state), headers: { "content-type": "application/json" } })
+
+    const value = input as DryRunInput
+    await env.BATCH_QUEUE.sendBatch(
+      Array.from({ length: BATCH_COUNT }, (_, batchIndex) => {
+        const start = batchIndex * BATCH_SIZE + 1
+        return {
+          body: { jobId, subject: value.subject, body: value.body, start, end: start + BATCH_SIZE - 1 },
+          contentType: "json" as const,
+        }
+      }),
+    )
+
+    return json({ jobId, status: state.status, totalBatches: state.totalBatches, batchSize: BATCH_SIZE, ...urls }, 202)
   } catch {
     return errorResponse(500, "INTERNAL_ERROR", "The dry run could not be completed.")
   }
+}
+
+async function handleJobStatus(request: Request, env: RuntimeEnv, jobId: string, events: boolean): Promise<Response> {
+  if (!env.DRY_RUN_JOBS) return errorResponse(503, "ASYNC_NOT_CONFIGURED", "Batch processing is not configured yet.")
+  const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(jobId))
+  return coordinator.fetch(new Request(`https://job/${events ? "events" : "state"}`, request))
 }
 
 async function handleTestEmail(request: Request): Promise<Response> {
@@ -51,7 +108,7 @@ async function handleTestEmail(request: Request): Promise<Response> {
 }
 
 async function serveAsset(request: Request, env: unknown, stripPrefix = true): Promise<Response> {
-  const assets = (env as { ASSETS?: { fetch: (request: Request) => Promise<Response> } }).ASSETS
+  const assets = (env as RuntimeEnv).ASSETS
   if (!assets) return new Response("Not Found", { status: 404 })
 
   const sourceUrl = new URL(request.url)
@@ -65,7 +122,7 @@ function isViteDevModule(pathname: string): boolean {
 }
 
 const worker = {
-  async fetch(request: Request, env: unknown, _ctx?: unknown): Promise<Response> {
+  async fetch(request: Request, env: RuntimeEnv, _ctx?: unknown): Promise<Response> {
     void _ctx
     const url = new URL(request.url)
 
@@ -78,10 +135,30 @@ const worker = {
       return new Response("Not Found", { status: 404 })
     }
 
-    if (url.pathname === `${PREFIX}/api/dry-run`) return handleDryRun(request)
+    if (url.pathname === `${PREFIX}/api/dry-run`) return handleDryRun(request, env)
+    const jobMatch = url.pathname.match(new RegExp(`^${PREFIX}/api/dry-run/([^/]+)(/events)?$`))
+    if (jobMatch) return handleJobStatus(request, env, jobMatch[1], Boolean(jobMatch[2]))
     if (url.pathname === `${PREFIX}/api/test-email`) return handleTestEmail(request)
     return serveAsset(request, env)
+  },
+
+  async queue(batch: MessageBatchLike<BatchMessage>, env: RuntimeEnv): Promise<void> {
+    if (!env.DRY_RUN_JOBS) {
+      batch.retryAll({ delaySeconds: 5 })
+      return
+    }
+    for (const message of batch.messages) {
+      try {
+        const result = runDryRunBatch(message.body)
+        const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(message.body.jobId))
+        await coordinator.fetch("https://job/batch", { method: "POST", body: JSON.stringify(result), headers: { "content-type": "application/json" } })
+        message.ack()
+      } catch {
+        message.retry({ delaySeconds: 5 })
+      }
+    }
   },
 }
 
 export default worker
+export { DryRunJob }

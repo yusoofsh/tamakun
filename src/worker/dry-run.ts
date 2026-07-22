@@ -1,4 +1,6 @@
 export const RECIPIENT_COUNT = 1_000_000
+export const BATCH_SIZE = 50_000
+export const BATCH_COUNT = RECIPIENT_COUNT / BATCH_SIZE
 
 export type DryRunInput = {
   subject: string
@@ -20,6 +22,18 @@ export type DryRunResult = {
   recipientsPerSecond: number
   checksum: string
   samples: [DryRunSample, DryRunSample, DryRunSample]
+}
+
+export type DryRunBatchInput = DryRunInput & { start: number; end: number }
+
+export type DryRunBatchResult = {
+  batchIndex: number
+  start: number
+  end: number
+  processed: number
+  personalized: number
+  checksum: string
+  samples: DryRunSample[]
 }
 
 type ValidationResult =
@@ -103,5 +117,37 @@ export function runDryRun(input: DryRunInput): DryRunResult {
     recipientsPerSecond: elapsedMs === 0 ? RECIPIENT_COUNT : Math.round((RECIPIENT_COUNT / elapsedMs) * 1_000),
     checksum: `fnv1a32-${checksum.toString(16).padStart(8, "0")}`,
     samples: [first!, middle!, last!],
+  }
+}
+
+export function runDryRunBatch(input: DryRunBatchInput): DryRunBatchResult {
+  const encoder = new TextEncoder()
+  let checksum = 0x811c9dc5
+  let personalized = 0
+  const samples: DryRunSample[] = []
+
+  for (let index = input.start; index <= input.end; index += 1) {
+    const name = customerName(index)
+    const email = customerEmail(index)
+    const personalizedSubject = replaceName(input.subject, name)
+    const personalizedBody = replaceName(input.body, name)
+    const record = `${index}\n${name}\n${email}\n${personalizedSubject}\n${personalizedBody}\n`
+
+    checksum = updateFnv1a(checksum, encoder.encode(record))
+    personalized += 1
+
+    if (index === 1 || index === 500_000 || index === RECIPIENT_COUNT) {
+      samples.push({ index, name, email, subject: personalizedSubject, body: personalizedBody })
+    }
+  }
+
+  return {
+    batchIndex: Math.floor((input.start - 1) / BATCH_SIZE),
+    start: input.start,
+    end: input.end,
+    processed: input.end - input.start + 1,
+    personalized,
+    checksum: `fnv1a32-${checksum.toString(16).padStart(8, "0")}`,
+    samples,
   }
 }

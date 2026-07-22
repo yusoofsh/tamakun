@@ -56,6 +56,39 @@ describe("Bulk Send Mail UI", () => {
     )
   })
 
+  it("retrieves asynchronous batch progress until the coordinator completes", async () => {
+    const user = userEvent.setup()
+    const result = {
+      processed: 1_000_000,
+      personalized: 1_000_000,
+      elapsedMs: 1200,
+      recipientsPerSecond: 833333,
+      checksum: "fnv1a32-batches-4d41f6f0",
+      samples: [
+        { index: 1, name: "Customer 000001", email: "customer-000001@example.invalid" },
+        { index: 500000, name: "Customer 500000", email: "customer-500000@example.invalid" },
+        { index: 1000000, name: "Customer 1000000", email: "customer-1000000@example.invalid" },
+      ],
+    }
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 202,
+        json: async () => ({ jobId: "job-1", status: "queued", totalBatches: 20, batchSize: 50000, statusUrl: "/status/job-1", eventsUrl: "/events/job-1" }),
+      })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "running", totalBatches: 20, completedBatches: 10, processed: 500000, personalized: 500000 }) })
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "complete", totalBatches: 20, completedBatches: 20, processed: 1_000_000, personalized: 1_000_000, result }) })
+    vi.stubGlobal("fetch", fetchMock)
+    vi.stubGlobal("WebSocket", undefined)
+    render(<App />)
+
+    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
+    expect(screen.getByText("fnv1a32-batches-4d41f6f0")).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith("/status/job-1")
+  })
+
   it("surfaces API validation failures near the relevant field", async () => {
     vi.stubGlobal(
       "fetch",

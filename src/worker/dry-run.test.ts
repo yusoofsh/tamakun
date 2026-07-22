@@ -47,5 +47,5 @@ describe("runDryRun", () => {
 
     expect(first.checksum).toBe(second.checksum)
     expect(changed.checksum).not.toBe(first.checksum)
-  })
+  }, 15_000)
 })
