@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
 
-describe("Bulk Send Mail UI", () => {
+describe("Tamakun UI", () => {
   afterEach(() => {
     cleanup()
     vi.unstubAllGlobals()

@@ -183,8 +183,8 @@ export default function App() {
               <Mail aria-hidden="true" className="size-5" />
             </div>
             <div>
-              <p className="font-semibold tracking-tight">Bulk Send Mail</p>
-              <p className="text-xs text-muted-foreground">Deterministic delivery rehearsal</p>
+              <p className="font-semibold tracking-tight">Tamakun</p>
+              <p className="text-xs text-muted-foreground">Bulk send mail rehearsal</p>
             </div>
           </div>
           <Badge variant="secondary" className="gap-1.5 rounded-full px-3 py-1">
@@ -430,7 +430,7 @@ export default function App() {
 
         <footer className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>Cloudflare Worker · no recipient storage · no bulk campaign sending</span>
-          <span>tamakun.sa · bulksendmail</span>
+          <span>tamakun.sa · dry-run</span>
         </footer>
       </div>
     </main>

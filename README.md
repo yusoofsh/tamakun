@@ -1,4 +1,4 @@
-# Bulk Send Mail
+# Tamakun
 
 Minimal dry-run MVP for `tamakun.yusoofsh.id/bulksendmail`. The React/Vite UI calls one Cloudflare Worker that personalizes exactly 1,000,000 deterministic synthetic recipients, retains only three samples, and returns an incremental FNV-1a checksum. It never sends or stores a campaign.
 
