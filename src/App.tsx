@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ArrowRight, BadgeCheck, CheckCircle2, Cpu, FlaskConical, Gauge, LockKeyhole, Mail, MoreHorizontal, PencilLine, ShieldCheck } from "lucide-react"
+import { ArrowRight, BadgeCheck, CheckCircle2, Cloud, Cpu, Database, FlaskConical, Gauge, GitBranch, Hash, LockKeyhole, Mail, Monitor, MoreHorizontal, PencilLine, Radio, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -425,6 +425,55 @@ export default function App() {
                 <p className="mt-3 text-sm leading-6 text-muted-foreground">The queue carries templates and index ranges, while the Durable Object stores only job progress and proof metadata. No recipient list, campaign history, or database is written. “Send test” remains disabled until an explicitly configured, binding-locked destination and operator authorization exist.</p>
               </article>
             </div>
+            <figure aria-labelledby="architecture-diagram-heading" className="mt-4 overflow-hidden rounded-xl border bg-card">
+              <div className="border-b bg-muted/20 p-5 sm:p-6">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Architecture</p>
+                    <h3 id="architecture-diagram-heading" className="mt-2 text-lg font-semibold tracking-tight">One contract, two execution planes</h3>
+                  </div>
+                  <p className="max-w-md text-xs leading-5 text-muted-foreground">The request and proof format stay stable. Only the place where batches execute changes between free browser mode and later paid Cloudflare mode.</p>
+                </div>
+              </div>
+              <div className="p-5 sm:p-6">
+                <div className="grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-stretch">
+                  <div className="rounded-lg border bg-background p-4">
+                    <div className="flex items-center gap-2"><Monitor aria-hidden="true" className="size-4 text-primary" /><p className="text-sm font-semibold">Compose</p></div>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">React form previews the message and sends only the template.</p>
+                    <code className="mt-3 block break-all rounded bg-muted px-2 py-1.5 text-[11px]">subject + body + {'{{name}}'}</code>
+                  </div>
+                  <div className="flex items-center justify-center text-muted-foreground"><ArrowRight aria-hidden="true" className="hidden size-5 md:block" /><span className="text-xs md:hidden">↓</span></div>
+                  <div className="rounded-lg border border-primary/30 bg-primary/[0.04] p-4">
+                    <div className="flex items-center gap-2"><GitBranch aria-hidden="true" className="size-4 text-primary" /><p className="text-sm font-semibold">Validate &amp; split</p></div>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">The Worker validates limits and creates N deterministic index ranges.</p>
+                    <div className="mt-3 flex items-center gap-1.5 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">1</span><span className="text-muted-foreground">…</span><span className="rounded border bg-background px-2 py-1">N</span></div>
+                  </div>
+                  <div className="flex items-center justify-center text-muted-foreground"><ArrowRight aria-hidden="true" className="hidden size-5 md:block" /><span className="text-xs md:hidden">↓</span></div>
+                  <div className="rounded-lg border bg-background p-4">
+                    <div className="flex items-center gap-2"><Hash aria-hidden="true" className="size-4 text-primary" /><p className="text-sm font-semibold">Proof</p></div>
+                    <p className="mt-2 text-xs leading-5 text-muted-foreground">Batch digests fold into one checksum, with only three samples retained.</p>
+                    <code className="mt-3 block rounded bg-muted px-2 py-1.5 text-[11px]">FNV-1a → checksum</code>
+                  </div>
+                </div>
+                <div className="my-4 flex items-center gap-3" aria-hidden="true"><div className="h-px flex-1 bg-border" /><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">execution plane</span><div className="h-px flex-1 bg-border" /></div>
+                <div className="grid gap-3 lg:grid-cols-2">
+                  <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.04] p-4">
+                    <div className="flex items-center gap-2"><Monitor aria-hidden="true" className="size-4 text-amber-700" /><p className="text-sm font-semibold">Free mode · browser workers</p></div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">N module workers</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">local aggregator</span><Radio aria-hidden="true" className="ml-auto size-3.5 text-amber-700" /></div>
+                    <p className="mt-3 text-xs leading-5 text-muted-foreground">Synthetic ranges stay in the browser. Progress updates are posted back to the React thread; no recipient rows are uploaded.</p>
+                  </div>
+                  <div className="rounded-lg border border-sky-500/30 bg-sky-500/[0.04] p-4">
+                    <div className="flex items-center gap-2"><Cloud aria-hidden="true" className="size-4 text-sky-700" /><p className="text-sm font-semibold">Paid mode · Cloudflare workers</p><span className="ml-auto rounded-full border border-sky-500/30 px-2 py-0.5 text-[10px] font-medium text-sky-800">standby</span></div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">Queue</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">N consumers</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">Durable Object</span></div>
+                    <p className="mt-3 text-xs leading-5 text-muted-foreground">Standby in the free deployment, so Queue and Durable Object metrics remain 0. When billing is enabled, the same ranges run in separate Worker executions and the coordinator streams live state.</p>
+                  </div>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                  {[[Database, "No audience storage", "Only templates, counters, digests, and three samples cross the coordinator boundary."], [Radio, "Realtime feedback", "Each worker reports queued, running, or complete so the UI can show individual progress."], [LockKeyhole, "Dry-run boundary", "No campaign send occurs; Email Service stays disabled until separately approved and configured."]].map(([Icon, title, description]) => <div key={title as string} className="rounded-lg border bg-muted/20 p-4"><Icon aria-hidden="true" className="size-4 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{title as string}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{description as string}</p></div>)}
+                </div>
+              </div>
+              <figcaption className="border-t px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6">Diagram legend: amber is the no-billing browser path; blue is the future paid server path. Both produce the same deterministic proof contract.</figcaption>
+            </figure>
           </section>
         </section>
 
