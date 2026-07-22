@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ArrowRight, BadgeCheck, CheckCircle2, Cloud, Cpu, Database, FlaskConical, Gauge, GitBranch, Hash, LockKeyhole, Mail, Monitor, MoreHorizontal, PencilLine, Radio, ShieldCheck } from "lucide-react"
+import { ArrowRight, BadgeCheck, CheckCircle2, Cloud, Cpu, Database, FlaskConical, GitBranch, Hash, LockKeyhole, Mail, Monitor, MoreHorizontal, PencilLine, Radio, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -203,19 +203,6 @@ export default function App() {
               Personalize a deterministic audience across N isolated workers, then inspect measurable proof without storing a single recipient.
             </p>
 
-            <div className="mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
-              {[
-                [FlaskConical, "Synthetic", "No real contacts"],
-                [Gauge, "Measurable", "Checksum proof"],
-                [LockKeyhole, "Contained", "No campaign history"],
-              ].map(([Icon, title, description]) => (
-                <div key={title as string} className="rounded-xl border bg-card/70 p-4">
-                  <Icon aria-hidden="true" className="mb-3 size-4 text-muted-foreground" />
-                  <p className="text-sm font-medium">{title as string}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{description as string}</p>
-                </div>
-              ))}
-            </div>
           </div>
 
           <form className="flex flex-col gap-6" onSubmit={(event) => { event.preventDefault(); void handleDryRun() }}>
