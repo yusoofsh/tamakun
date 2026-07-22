@@ -38,6 +38,16 @@ export type DryRunBatchResult = {
   samples: DryRunSample[]
 }
 
+export function aggregateBatchChecksum(batchResults: Array<Pick<DryRunBatchResult, "batchIndex" | "start" | "end" | "checksum">>): string {
+  const encoder = new TextEncoder()
+  let hash = 0x811c9dc5
+  for (const batch of [...batchResults].sort((a, b) => a.batchIndex - b.batchIndex)) {
+    const record = `${batch.batchIndex}\n${batch.start}\n${batch.end}\n${batch.checksum}\n`
+    hash = updateFnv1a(hash, encoder.encode(record))
+  }
+  return `fnv1a32-batches-${hash.toString(16).padStart(8, "0")}`
+}
+
 export function resolveBatchWorkers(value: unknown): number {
   const parsed = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : DEFAULT_BATCH_WORKERS
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_BATCH_WORKERS ? parsed : DEFAULT_BATCH_WORKERS

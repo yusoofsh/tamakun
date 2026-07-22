@@ -1,4 +1,4 @@
-import type { DryRunBatchResult, DryRunResult, DryRunSample } from "./dry-run"
+import { aggregateBatchChecksum, type DryRunBatchResult, type DryRunResult, type DryRunSample } from "./dry-run"
 declare const WebSocketPair: { new (): { 0: WebSocket; 1: WebSocket } }
 
 type DurableObjectStateLike = {
@@ -36,19 +36,6 @@ function json(value: unknown, status = 200): Response {
     status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },
   })
-}
-
-function aggregateChecksum(batchResults: DryRunJobState["batchResults"]): string {
-  const encoder = new TextEncoder()
-  let hash = 0x811c9dc5
-  for (const [batchIndex, batch] of Object.entries(batchResults).sort(([a], [b]) => Number(a) - Number(b))) {
-    const record = `${batchIndex}\n${batch.start}\n${batch.end}\n${batch.checksum}\n`
-    for (const byte of encoder.encode(record)) {
-      hash ^= byte
-      hash = Math.imul(hash, 0x01000193) >>> 0
-    }
-  }
-  return `fnv1a32-batches-${hash.toString(16).padStart(8, "0")}`
 }
 
 function snapshot(state: DryRunJobState): DryRunJobState {
@@ -135,7 +122,7 @@ export class DryRunJob {
           personalized: next.personalized,
           elapsedMs,
           recipientsPerSecond: elapsedMs === 0 ? next.processed : Math.round((next.processed / elapsedMs) * 1_000),
-          checksum: aggregateChecksum(next.batchResults),
+          checksum: aggregateBatchChecksum(Object.entries(next.batchResults).map(([batchIndex, batch]) => ({ batchIndex: Number(batchIndex), ...batch }))),
           samples: samples as [DryRunSample, DryRunSample, DryRunSample],
         }
         if (this.state.storage.setAlarm) await this.state.storage.setAlarm(completedAt + 60 * 60 * 1_000)

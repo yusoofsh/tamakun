@@ -18,6 +18,7 @@ type RuntimeEnv = {
   BATCH_QUEUE?: QueueLike<BatchMessage>
   DRY_RUN_JOBS?: DurableObjectNamespaceLike
   BATCH_WORKERS?: string
+  PROCESSING_MODE?: string
 }
 
 function json(value: unknown, status = 200): Response {
@@ -66,6 +67,9 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
     const batchWorkers = resolveBatchWorkers(env.BATCH_WORKERS)
     const ranges = createBatchRanges(batchWorkers)
     const urls = jobUrls(request, jobId)
+    if (env.PROCESSING_MODE === "browser") {
+      return json({ jobId, mode: "browser", status: "queued", totalBatches: ranges.length, batchSize: Math.ceil(RECIPIENT_COUNT / ranges.length), ...urls }, 202)
+    }
     const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(jobId))
     const state: DryRunJobState = {
       jobId,

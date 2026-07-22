@@ -16,11 +16,11 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import type { DryRunResult } from "./worker/dry-run"
+import { aggregateBatchChecksum, createBatchRanges, type DryRunBatchResult, type DryRunResult } from "./worker/dry-run"
 
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
 type JobProgress = { status: "queued" | "running" | "complete" | "failed"; totalBatches: number; completedBatches: number; processed: number; personalized: number; batchStates?: Record<number, "queued" | "running" | "complete" | "failed">; result?: DryRunResult; error?: ApiError }
-type AsyncDryRunResponse = { jobId: string; status: "queued"; totalBatches: number; batchSize: number; statusUrl: string; eventsUrl: string }
+type AsyncDryRunResponse = { jobId: string; mode?: "browser" | "cloudflare"; status: "queued"; totalBatches: number; batchSize: number; statusUrl: string; eventsUrl: string }
 
 const initialSubject = "{{name}}, see your whole operation clearly"
 const previewRecipientName = "Noura Al-Salem"
@@ -41,6 +41,45 @@ function personalize(template: string) {
 
 function formatNumber(value: number) {
   return new Intl.NumberFormat("en-US").format(value)
+}
+
+async function runBrowserDryRun(job: AsyncDryRunResponse, subject: string, body: string, onProgress: (progress: JobProgress) => void): Promise<DryRunResult> {
+  if (typeof Worker === "undefined") throw { code: "BROWSER_WORKERS_UNAVAILABLE", message: "This browser does not support Web Workers." } satisfies ApiError
+  const startedAt = Date.now()
+  const ranges = createBatchRanges(job.totalBatches)
+  const batchStates: Record<number, "queued" | "running" | "complete" | "failed"> = Object.fromEntries(ranges.map(({ batchIndex }) => [batchIndex, "queued"]))
+  const results: DryRunBatchResult[] = []
+  const update = () => onProgress({ status: results.length === ranges.length ? "complete" : "running", totalBatches: ranges.length, completedBatches: results.length, processed: results.reduce((sum, item) => sum + item.processed, 0), personalized: results.reduce((sum, item) => sum + item.personalized, 0), batchStates: { ...batchStates } })
+  onProgress({ status: "queued", totalBatches: ranges.length, completedBatches: 0, processed: 0, personalized: 0, batchStates: { ...batchStates } })
+
+  await Promise.all(ranges.map((range) => new Promise<void>((resolve, reject) => {
+    const worker = new Worker(new URL("./client/dry-run-worker.ts", import.meta.url), { type: "module" })
+    batchStates[range.batchIndex] = "running"
+    update()
+    worker.onmessage = (event: MessageEvent<{ ok: true; result: DryRunBatchResult } | { ok: false; error: ApiError }>) => {
+      worker.terminate()
+      if (!event.data.ok) {
+        batchStates[range.batchIndex] = "failed"
+        reject(event.data.error)
+        return
+      }
+      batchStates[range.batchIndex] = "complete"
+      results.push(event.data.result)
+      update()
+      resolve()
+    }
+    worker.onerror = () => {
+      worker.terminate()
+      batchStates[range.batchIndex] = "failed"
+      reject({ code: "BROWSER_WORKER_FAILED", message: "A browser batch worker failed." } satisfies ApiError)
+    }
+    worker.postMessage({ type: "run", input: { subject, body, ...range } })
+  })))
+
+  const samples = results.flatMap((item) => item.samples)
+  const elapsedMs = Math.max(0, Date.now() - startedAt)
+  const processed = results.reduce((sum, item) => sum + item.processed, 0)
+  return { processed, personalized: results.reduce((sum, item) => sum + item.personalized, 0), elapsedMs, recipientsPerSecond: elapsedMs === 0 ? processed : Math.round((processed / elapsedMs) * 1_000), checksum: aggregateBatchChecksum(results), samples: [samples.find((sample) => sample.index === 1)!, samples.find((sample) => sample.index === 500_000)!, samples.find((sample) => sample.index === 1_000_000)!] }
 }
 
 async function pollJob(statusUrl: string, onProgress: (progress: JobProgress) => void): Promise<DryRunResult> {
@@ -124,7 +163,7 @@ export default function App() {
         setError("error" in payload ? payload.error : { code: "UNKNOWN_ERROR", message: "The dry run failed." })
       } else if ("jobId" in payload) {
         setProgress({ status: payload.status, totalBatches: payload.totalBatches, completedBatches: 0, processed: 0, personalized: 0, batchStates: Object.fromEntries(Array.from({ length: payload.totalBatches }, (_, index) => [index, "queued"])) })
-        setResult(await watchJob(payload, setProgress))
+        setResult(payload.mode === "browser" ? await runBrowserDryRun(payload, subject, body, setProgress) : await watchJob(payload, setProgress))
       } else {
         setResult(payload)
       }
@@ -161,7 +200,7 @@ export default function App() {
               Prove your message before it leaves the building.
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-              Personalize a deterministic audience in one Worker invocation, then inspect measurable proof without storing a single recipient.
+              Personalize a deterministic audience across N isolated workers, then inspect measurable proof without storing a single recipient.
             </p>
 
             <div className="mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
@@ -262,7 +301,7 @@ export default function App() {
               <Card className="border-border/80 shadow-sm">
                 <CardHeader>
                   <CardTitle id="run-heading">Run &amp; result</CardTitle>
-                  <CardDescription>Queue twenty batch jobs, watch their progress in realtime, and inspect the proof returned by the coordinator.</CardDescription>
+                  <CardDescription>Split the rehearsal across N workers, watch each batch in realtime, and inspect the proof they produce.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                   <div className="flex flex-col gap-3 sm:flex-row">
@@ -339,12 +378,12 @@ export default function App() {
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-muted-foreground">The rehearsal loop</p>
               <h2 id="how-it-works-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete asynchronous dry run in three contained steps. A queue fans out N balanced recipient jobs across Worker executions while a Durable Object aggregates live progress—without storing recipients or sending a campaign.</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete dry run in three contained steps. N balanced workers personalize synthetic ranges while the coordinator—or your browser in free mode—aggregates live progress without storing recipients or sending a campaign.</p>
             </div>
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
               {[
                 [PencilLine, "Compose", "Write a subject and body with the exact {{name}} token."],
-                [Cpu, "Personalize", "Queue consumers run N balanced batches across independently scheduled Worker executions."],
+                [Cpu, "Personalize", "N isolated workers run balanced batches, locally for free mode or on Cloudflare for paid mode."],
                 [BadgeCheck, "Verify", "Inspect metrics, checksum, and fixed samples from the same invocation."],
               ].map(([Icon, title, description], index) => (
                 <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
