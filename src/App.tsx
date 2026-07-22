@@ -19,7 +19,7 @@ import { Textarea } from "@/components/ui/textarea"
 import type { DryRunResult } from "./worker/dry-run"
 
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
-type JobProgress = { status: "queued" | "running" | "complete" | "failed"; totalBatches: number; completedBatches: number; processed: number; personalized: number; result?: DryRunResult; error?: ApiError }
+type JobProgress = { status: "queued" | "running" | "complete" | "failed"; totalBatches: number; completedBatches: number; processed: number; personalized: number; batchStates?: Record<number, "queued" | "running" | "complete" | "failed">; result?: DryRunResult; error?: ApiError }
 type AsyncDryRunResponse = { jobId: string; status: "queued"; totalBatches: number; batchSize: number; statusUrl: string; eventsUrl: string }
 
 const initialSubject = "{{name}}, see your whole operation clearly"
@@ -123,7 +123,7 @@ export default function App() {
       if (!response.ok || "ok" in payload) {
         setError("error" in payload ? payload.error : { code: "UNKNOWN_ERROR", message: "The dry run failed." })
       } else if ("jobId" in payload) {
-        setProgress({ status: payload.status, totalBatches: payload.totalBatches, completedBatches: 0, processed: 0, personalized: 0 })
+        setProgress({ status: payload.status, totalBatches: payload.totalBatches, completedBatches: 0, processed: 0, personalized: 0, batchStates: Object.fromEntries(Array.from({ length: payload.totalBatches }, (_, index) => [index, "queued"])) })
         setResult(await watchJob(payload, setProgress))
       } else {
         setResult(payload)
@@ -290,8 +290,17 @@ export default function App() {
                         <span className="font-medium">{progress.status === "queued" ? "Queued batch jobs" : "Processing batch jobs"}</span>
                         <span className="tabular-nums text-muted-foreground">{progress.completedBatches}/{progress.totalBatches} complete</span>
                       </div>
-                      <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Dry-run batch progress" aria-valuemin={0} aria-valuemax={progress.totalBatches} aria-valuenow={progress.completedBatches}>
-                        <div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${Math.max(2, (progress.completedBatches / progress.totalBatches) * 100)}%` }} />
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5" aria-label="Individual worker batch progress">
+                        {Array.from({ length: progress.totalBatches }, (_, batchIndex) => {
+                          const status = progress.batchStates?.[batchIndex] ?? (batchIndex < progress.completedBatches ? "complete" : "queued")
+                          const value = status === "complete" ? 100 : status === "running" ? 55 : 8
+                          return <div key={batchIndex} className="rounded-md border bg-background/70 p-2" title={`Batch ${batchIndex + 1}: ${status}`}>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>Worker {batchIndex + 1}</span><span className="capitalize">{status}</span></div>
+                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Worker ${batchIndex + 1} batch progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
+                              <div className={`h-full rounded-full transition-[width] duration-300 ${status === "complete" ? "bg-primary" : status === "running" ? "bg-amber-500" : "bg-muted-foreground/30"}`} style={{ width: `${value}%` }} />
+                            </div>
+                          </div>
+                        })}
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">{formatNumber(progress.processed)} synthetic recipients personalized so far.</p>
                     </div>

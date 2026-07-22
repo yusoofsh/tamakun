@@ -76,6 +76,7 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
       personalized: 0,
       startedAt: Date.now(),
       samples: {},
+      batchStates: Object.fromEntries(ranges.map(({ batchIndex }) => [batchIndex, "queued"])),
       batchResults: {},
     }
     await coordinator.fetch("https://job/init", { method: "POST", body: JSON.stringify(state), headers: { "content-type": "application/json" } })
@@ -151,8 +152,9 @@ const worker = {
     }
     for (const message of batch.messages) {
       try {
-        const result = runDryRunBatch(message.body)
         const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(message.body.jobId))
+        await coordinator.fetch("https://job/start", { method: "POST", body: JSON.stringify({ batchIndex: message.body.batchIndex }), headers: { "content-type": "application/json" } })
+        const result = runDryRunBatch(message.body)
         await coordinator.fetch("https://job/batch", { method: "POST", body: JSON.stringify(result), headers: { "content-type": "application/json" } })
         message.ack()
       } catch {

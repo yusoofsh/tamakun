@@ -31,6 +31,9 @@ describe("DryRunJob", () => {
     }
 
     await coordinator.fetch(new Request("https://job/init", { method: "POST", body: JSON.stringify(initial) }))
+    await coordinator.fetch(new Request("https://job/start", { method: "POST", body: JSON.stringify({ batchIndex: 0 }) }))
+    const runningResponse = await coordinator.fetch(new Request("https://job/state"))
+    expect((await runningResponse.json() as DryRunJobState).batchStates?.[0]).toBe("running")
     for (let batchIndex = 0; batchIndex < BATCH_COUNT; batchIndex += 1) {
       const start = batchIndex * BATCH_SIZE + 1
       const batch = runDryRunBatch({ batchIndex, subject: "Hello {{name}}", body: "Hi {{name}}", start, end: start + BATCH_SIZE - 1 })
@@ -44,6 +47,7 @@ describe("DryRunJob", () => {
     expect(result.processed).toBe(1_000_000)
     expect(result.result?.samples.map((sample) => sample.index)).toEqual([1, 500_000, 1_000_000])
     expect(result.result?.checksum).toMatch(/^fnv1a32-batches-[0-9a-f]{8}$/)
+    expect(result.batchStates?.[0]).toBe("complete")
   }, 15_000)
 
   it("ignores a duplicate batch delivery", async () => {

@@ -13,6 +13,7 @@ type DurableObjectStateLike = {
 }
 
 export type DryRunJobStatus = "queued" | "running" | "complete" | "failed"
+export type DryRunBatchStatus = "queued" | "running" | "complete" | "failed"
 
 export type DryRunJobState = {
   jobId: string
@@ -26,6 +27,7 @@ export type DryRunJobState = {
   error?: { code: string; message: string }
   result?: DryRunResult
   samples: Record<number, DryRunSample>
+  batchStates?: Record<number, DryRunBatchStatus>
   batchResults: Record<number, Pick<DryRunBatchResult, "start" | "end" | "processed" | "personalized" | "checksum">>
 }
 
@@ -50,7 +52,7 @@ function aggregateChecksum(batchResults: DryRunJobState["batchResults"]): string
 }
 
 function snapshot(state: DryRunJobState): DryRunJobState {
-  return { ...state, batchResults: { ...state.batchResults } }
+  return { ...state, batchStates: state.batchStates ? { ...state.batchStates } : undefined, batchResults: { ...state.batchResults } }
 }
 
 export class DryRunJob {
@@ -84,6 +86,18 @@ export class DryRunJob {
       return json(snapshot(next), 201)
     }
 
+    if (url.pathname === "/start" && request.method === "POST") {
+      if (!current) return json({ ok: false, error: { code: "JOB_NOT_FOUND", message: "Dry-run job was not found." } }, 404)
+      const body = (await request.json()) as { batchIndex: number }
+      const states = { ...(current.batchStates ?? {}) }
+      if (states[body.batchIndex] === "complete") return json(snapshot(current))
+      states[body.batchIndex] = "running"
+      const next = { ...current, status: "running" as const, batchStates: states }
+      await this.state.storage.put("state", next)
+      this.broadcast(next)
+      return json(snapshot(next))
+    }
+
     if (url.pathname === "/batch" && request.method === "POST") {
       if (!current) return json({ ok: false, error: { code: "JOB_NOT_FOUND", message: "Dry-run job was not found." } }, 404)
       const batch = (await request.json()) as DryRunBatchResult
@@ -104,6 +118,7 @@ export class DryRunJob {
             checksum: batch.checksum,
           },
         },
+        batchStates: { ...(current.batchStates ?? {}), [batch.batchIndex]: "complete" },
         samples: {
           ...current.samples,
           ...Object.fromEntries(batch.samples.map((sample) => [sample.index, sample])),
