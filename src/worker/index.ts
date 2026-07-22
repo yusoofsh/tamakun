@@ -50,14 +50,18 @@ async function handleTestEmail(request: Request): Promise<Response> {
   return errorResponse(503, "EMAIL_NOT_CONFIGURED", "Test email is not configured yet.")
 }
 
-async function serveAsset(request: Request, env: unknown): Promise<Response> {
+async function serveAsset(request: Request, env: unknown, stripPrefix = true): Promise<Response> {
   const assets = (env as { ASSETS?: { fetch: (request: Request) => Promise<Response> } }).ASSETS
   if (!assets) return new Response("Not Found", { status: 404 })
 
   const sourceUrl = new URL(request.url)
-  const assetPath = sourceUrl.pathname.slice(PREFIX.length) || "/"
+  const assetPath = (stripPrefix ? sourceUrl.pathname.slice(PREFIX.length) : sourceUrl.pathname) || "/"
   const assetUrl = new URL(assetPath, sourceUrl)
   return assets.fetch(new Request(assetUrl, request))
+}
+
+function isViteDevModule(pathname: string): boolean {
+  return pathname.startsWith("/@") || pathname.startsWith("/src/") || pathname.startsWith("/node_modules/") || pathname === "/vite.svg"
 }
 
 const worker = {
@@ -70,6 +74,7 @@ const worker = {
     }
 
     if (!url.pathname.startsWith(`${PREFIX}/`)) {
+      if (isViteDevModule(url.pathname)) return serveAsset(request, env, false)
       return new Response("Not Found", { status: 404 })
     }
 

@@ -65,4 +65,23 @@ describe("Worker API", () => {
     expect(root.headers.get("location")).toBe("/bulksendmail/")
     expect(unknown.status).toBe(404)
   })
+
+  it("passes Vite development modules through without widening production routes", async () => {
+    const requests: string[] = []
+    const devEnv = {
+      ASSETS: {
+        fetch: async (request: Request) => {
+          requests.push(new URL(request.url).pathname)
+          return new Response("dev module", { status: 200 })
+        },
+      },
+    }
+
+    const moduleResponse = await worker.fetch(new Request("https://example.test/src/main.tsx"), devEnv, {})
+    const unrelatedResponse = await worker.fetch(new Request("https://example.test/private"), devEnv, {})
+
+    expect(moduleResponse.status).toBe(200)
+    expect(requests).toEqual(["/src/main.tsx"])
+    expect(unrelatedResponse.status).toBe(404)
+  })
 })
