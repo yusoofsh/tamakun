@@ -1,0 +1,10 @@
+{
+  "name": "tamakun-bulk-email-cli",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "bun run index.ts",
+    "test": "bun test index.test.ts"
+  }
+}
