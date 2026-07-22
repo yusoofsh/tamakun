@@ -21,6 +21,7 @@ import type { DryRunResult } from "./worker/dry-run"
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
 
 const initialSubject = "{{name}}, see your whole operation clearly"
+const previewRecipientName = "Noura Al-Salem"
 const initialBody = `Hi {{name}},
 
 Tamakun brings your customer connection, live operations, and data together in one clear system.
@@ -33,7 +34,7 @@ tamakun.sa
 This is a promotional sample for preview only. No email will be sent.`
 
 function personalize(template: string) {
-  return template.replaceAll("{{name}}", "Test Customer")
+  return template.replaceAll("{{name}}", previewRecipientName)
 }
 
 function formatNumber(value: number) {
@@ -158,7 +159,7 @@ export default function App() {
                     <CardTitle id="preview-heading">Preview</CardTitle>
                     <CardDescription>Rendered with a neutral example recipient.</CardDescription>
                   </div>
-                  <Badge variant="secondary">Test Customer</Badge>
+                  <Badge variant="secondary">{previewRecipientName}</Badge>
                 </div>
               </CardHeader>
                 <CardContent>
@@ -168,7 +169,7 @@ export default function App() {
                         <div aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">T</div>
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold">Tamakun <span className="font-normal text-muted-foreground">&lt;hello@tamakun.sa&gt;</span></p>
-                          <p className="text-xs text-muted-foreground">to Test Customer</p>
+                          <p className="text-xs text-muted-foreground">to {previewRecipientName}</p>
                         </div>
                       </div>
                       <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
@@ -176,23 +177,21 @@ export default function App() {
                         <MoreHorizontal aria-label="More message actions" className="size-4" />
                       </div>
                     </div>
-                    <div className="bg-muted/20 p-3 sm:p-5">
-                      <article aria-label="Email message" className="mx-auto max-w-[600px] overflow-hidden rounded-lg border bg-background shadow-sm">
-                        <div className="px-5 pb-4 pt-5 sm:px-6">
-                          <h3 className="text-base font-semibold leading-6">{previewSubject || "Your subject"}</h3>
-                          <p className="mt-1 text-xs text-muted-foreground">Tamakun · Promotional preview</p>
-                        </div>
-                        <Separator />
-                        <div className="p-5 sm:p-6">
-                          <img
-                            src="/bulksendmail/tamakun-promo.png"
-                            alt="Abstract Tamakun technology campaign visual"
-                            className="mb-6 aspect-[16/9] w-full rounded-lg object-cover"
-                          />
-                          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground/80">{previewBody || "Your message body"}</p>
-                        </div>
-                      </article>
-                    </div>
+                    <article aria-label="Email message" className="bg-background">
+                      <div className="px-5 pb-4 pt-5 sm:px-6">
+                        <h3 className="text-base font-semibold leading-6">{previewSubject || "Your subject"}</h3>
+                        <p className="mt-1 text-xs text-muted-foreground">Tamakun · Promotional preview</p>
+                      </div>
+                      <Separator />
+                      <div className="p-5 sm:p-6">
+                        <img
+                          src="/bulksendmail/tamakun-promo.png"
+                          alt="Abstract Tamakun technology campaign visual"
+                          className="mb-6 aspect-[16/9] w-full rounded-lg object-cover"
+                        />
+                        <p className="whitespace-pre-wrap text-sm leading-6 text-foreground/80">{previewBody || "Your message body"}</p>
+                      </div>
+                    </article>
                   </div>
                 </CardContent>
                 </Card>

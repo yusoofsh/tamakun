@@ -14,10 +14,10 @@ describe("Bulk Send Mail UI", () => {
   it("renders the live preview and keeps email sending disabled", () => {
     render(<App />)
 
-    expect(screen.getByText(/Hi Test Customer,/)).toBeInTheDocument()
-    expect(screen.getByText(/Hi Test Customer,[\s\S]*customer connection/)).toBeInTheDocument()
+    expect(screen.getByText(/Hi Noura Al-Salem,/)).toBeInTheDocument()
+    expect(screen.getByText(/Hi Noura Al-Salem,[\s\S]*customer connection/)).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /Tamakun technology/i })).toBeInTheDocument()
-    expect(screen.getByText("Test Customer")).toBeInTheDocument()
+    expect(screen.getByText("Noura Al-Salem")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /email not configured/i })).toBeDisabled()
   })
 
@@ -45,7 +45,7 @@ describe("Bulk Send Mail UI", () => {
 
     const subject = screen.getByLabelText("Subject")
     fireEvent.change(subject, { target: { value: "Hello {{name}}" } })
-    await waitFor(() => expect(screen.getByText(/Hello Test Customer/)).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText(/Hello Noura Al-Salem/)).toBeInTheDocument())
 
     await user.click(screen.getByRole("button", { name: /run dry run/i }))
     await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
