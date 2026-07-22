@@ -15,6 +15,8 @@ describe("Bulk Send Mail UI", () => {
     render(<App />)
 
     expect(screen.getByText(/Hi Test Customer,/)).toBeInTheDocument()
+    expect(screen.getByText(/Hi Test Customer,[\s\S]*customer connection/)).toBeInTheDocument()
+    expect(screen.getByRole("img", { name: /Tamakun technology/i })).toBeInTheDocument()
     expect(screen.getByText("Test Customer")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /email not configured/i })).toBeDisabled()
   })

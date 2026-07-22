@@ -20,8 +20,17 @@ import type { DryRunResult } from "./worker/dry-run"
 
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
 
-const initialSubject = "A quick note for {{name}}"
-const initialBody = "Hi {{name}},\n\nThis is a dry-run preview. No email will be sent."
+const initialSubject = "{{name}}, see your whole operation clearly"
+const initialBody = `Hi {{name}},
+
+Tamakun brings your customer connection, live operations, and data together in one clear system.
+
+Explore AutoEngage, Madar, and Mulem — three focused tools for moving from signal to action with confidence.
+
+→ See what Tamakun can unlock
+tamakun.sa
+
+This is a promotional sample for preview only. No email will be sent.`
 
 function personalize(template: string) {
   return template.replaceAll("{{name}}", "Test Customer")
@@ -110,8 +119,9 @@ export default function App() {
           </div>
 
           <form className="flex flex-col gap-6" onSubmit={(event) => { event.preventDefault(); void handleDryRun() }}>
-            <section aria-labelledby="compose-heading">
-              <Card className="border-border/80 shadow-sm">
+            <div className="grid gap-6 md:grid-cols-2">
+              <section aria-labelledby="compose-heading">
+                <Card className="h-full border-border/80 shadow-sm">
               <CardHeader>
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -137,11 +147,11 @@ export default function App() {
                   </FieldGroup>
                 </div>
               </CardContent>
-              </Card>
-            </section>
+                </Card>
+              </section>
 
-            <section aria-labelledby="preview-heading">
-              <Card className="overflow-hidden border-border/80 shadow-sm">
+              <section aria-labelledby="preview-heading">
+                <Card className="h-full overflow-hidden border-border/80 shadow-sm">
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
@@ -151,15 +161,21 @@ export default function App() {
                   <Badge variant="secondary">Test Customer</Badge>
                 </div>
               </CardHeader>
-              <CardContent>
-                <div className="rounded-xl border bg-muted/30 p-5">
-                  <p className="text-sm font-semibold">{previewSubject || "Your subject"}</p>
-                  <Separator className="my-4" />
-                  <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{previewBody || "Your message body"}</p>
-                </div>
-              </CardContent>
-              </Card>
-            </section>
+                <CardContent>
+                  <div className="rounded-xl border bg-muted/30 p-5">
+                    <img
+                      src="/bulksendmail/tamakun-promo.png"
+                      alt="Abstract Tamakun technology campaign visual"
+                      className="mb-5 aspect-[16/9] w-full rounded-lg object-cover"
+                    />
+                    <p className="text-sm font-semibold">{previewSubject || "Your subject"}</p>
+                    <Separator className="my-4" />
+                    <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{previewBody || "Your message body"}</p>
+                  </div>
+                </CardContent>
+                </Card>
+              </section>
+            </div>
 
             <section aria-labelledby="run-heading">
               <Card className="border-border/80 shadow-sm">
@@ -219,7 +235,7 @@ export default function App() {
 
         <footer className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
           <span>Cloudflare Worker · no recipient storage · no bulk campaign sending</span>
-          <span>tamakun.yusoofsh.id/bulksendmail</span>
+          <span>tamakun.sa · bulksendmail</span>
         </footer>
       </div>
     </main>
