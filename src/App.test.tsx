@@ -112,4 +112,12 @@ describe("Tamakun UI", () => {
 
     await waitFor(() => expect(screen.getByText("Body must contain the exact {{name}} placeholder.")).toBeInTheDocument())
   })
+
+  it("keeps the detailed architecture behind a closed disclosure", () => {
+    render(<App />)
+    expect(screen.getByText("Write the message")).toBeInTheDocument()
+    const details = screen.getByText("Technical architecture").closest("details")
+    expect(details).not.toBeNull()
+    expect(details).not.toHaveAttribute("open")
+  })
 })

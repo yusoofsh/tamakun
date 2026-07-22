@@ -145,6 +145,7 @@ export default function App() {
 
   const previewSubject = useMemo(() => personalize(subject), [subject])
   const previewBody = useMemo(() => personalize(body), [body])
+  const runStatus = busy ? "Running" : result ? "Complete" : error ? "Needs attention" : "Ready"
 
   async function handleDryRun() {
     setBusy(true)
@@ -213,7 +214,7 @@ export default function App() {
                 <div className="flex items-start justify-between gap-4">
                   <div>
                     <CardTitle id="compose-heading">Compose</CardTitle>
-                    <CardDescription className="mt-1">Use the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> token for personalization.</CardDescription>
+                    <CardDescription className="mt-1">The prefilled sample is ready to run. Edit it only when you want to test another message with the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> token.</CardDescription>
                   </div>
                   <Badge variant="outline" className="shrink-0">1,000,000 rows</Badge>
                 </div>
@@ -287,8 +288,13 @@ export default function App() {
             <section aria-labelledby="run-heading">
               <Card className="border-border/80 shadow-sm">
                 <CardHeader>
-                  <CardTitle id="run-heading">Run &amp; result</CardTitle>
-                  <CardDescription>Split the rehearsal across N workers, watch each batch in realtime, and inspect the proof they produce.</CardDescription>
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <CardTitle id="run-heading">Run &amp; result</CardTitle>
+                      <CardDescription>Run the ready-made rehearsal, watch each worker, and inspect the proof it produces.</CardDescription>
+                    </div>
+                    <Badge variant={runStatus === "Needs attention" ? "destructive" : runStatus === "Complete" ? "default" : "secondary"}>{runStatus}</Badge>
+                  </div>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
                   <div className="flex flex-col gap-3 sm:flex-row">
@@ -365,13 +371,13 @@ export default function App() {
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-muted-foreground">The rehearsal loop</p>
               <h2 id="how-it-works-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete dry run in three contained steps. N balanced workers personalize synthetic ranges while the coordinator—or your browser in free mode—aggregates live progress without storing recipients or sending a campaign.</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">Three simple steps from a ready-made sample to measurable proof. No real contacts are imported, and no campaign is sent.</p>
             </div>
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
               {[
-                [PencilLine, "Compose", "Write a subject and body with the exact {{name}} token."],
-                [Cpu, "Personalize", "N isolated workers run balanced batches, locally for free mode or on Cloudflare for paid mode."],
-                [BadgeCheck, "Verify", "Inspect metrics, checksum, and fixed samples from the same invocation."],
+                [PencilLine, "Write the message", "The sample template is already filled in; edit it only for a different rehearsal."],
+                [Cpu, "Run the rehearsal", "Tamakun splits one million synthetic recipients into parallel workers and personalizes each range."],
+                [BadgeCheck, "Review the proof", "Watch progress, then inspect speed, checksum, and three representative samples."],
               ].map(([Icon, title, description], index) => (
                 <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
                   {index > 0 && <ArrowRight aria-hidden="true" className="absolute -left-3 top-1/2 z-10 hidden size-6 -translate-y-1/2 rounded-full border bg-background p-1 text-muted-foreground md:block" />}
@@ -388,7 +394,17 @@ export default function App() {
                 </div>
               ))}
             </div>
-            <figure aria-labelledby="architecture-diagram-heading" className="mt-4 overflow-hidden rounded-xl border bg-card">
+            <details className="mt-4 overflow-hidden rounded-xl border bg-card">
+              <summary className="cursor-pointer list-none p-5 sm:p-6 [&::-webkit-details-marker]:hidden">
+                <span className="flex items-center justify-between gap-4">
+                  <span>
+                    <span className="block text-sm font-semibold">Technical architecture</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">See where validation, workers, queues, and proof aggregation happen.</span>
+                  </span>
+                  <span aria-hidden="true" className="text-lg text-muted-foreground">+</span>
+                </span>
+              </summary>
+              <figure aria-labelledby="architecture-diagram-heading" className="overflow-hidden border-t bg-card">
               <div className="border-b bg-muted/20 p-5 sm:p-6">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                   <div>
@@ -436,7 +452,8 @@ export default function App() {
                 </div>
               </div>
               <figcaption className="border-t px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6">Diagram legend: amber is the no-billing browser path; blue is the future paid server path. Both produce the same deterministic proof contract.</figcaption>
-            </figure>
+              </figure>
+            </details>
           </section>
         </section>
 
