@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import App from "./App"
+
+describe("Bulk Send Mail UI", () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
+
+  it("renders the live preview and keeps email sending disabled", () => {
+    render(<App />)
+
+    expect(screen.getByText(/Hi Test Customer,/)).toBeInTheDocument()
+    expect(screen.getByText("Test Customer")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /email not configured/i })).toBeDisabled()
+  })
+
+  it("supports keyboard editing and shows a successful proof", async () => {
+    const user = userEvent.setup()
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          processed: 1_000_000,
+          personalized: 1_000_000,
+          elapsedMs: 1200,
+          recipientsPerSecond: 833333,
+          checksum: "fnv1a32-4d41f6f0",
+          samples: [
+            { index: 1, name: "Customer 000001", email: "customer-000001@example.invalid" },
+            { index: 500000, name: "Customer 500000", email: "customer-500000@example.invalid" },
+            { index: 1000000, name: "Customer 1000000", email: "customer-1000000@example.invalid" },
+          ],
+        }),
+      }),
+    )
+    render(<App />)
+
+    const subject = screen.getByLabelText("Subject")
+    fireEvent.change(subject, { target: { value: "Hello {{name}}" } })
+    await waitFor(() => expect(screen.getByText(/Hello Test Customer/)).toBeInTheDocument())
+
+    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
+    expect(screen.getByText("fnv1a32-4d41f6f0")).toBeInTheDocument()
+    expect(fetch).toHaveBeenCalledWith(
+      "/bulksendmail/api/dry-run",
+      expect.objectContaining({ method: "POST" }),
+    )
+  })
+
+  it("surfaces API validation failures near the relevant field", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: false,
+        json: async () => ({
+          ok: false,
+          error: {
+            code: "VALIDATION_ERROR",
+            message: "Please correct the highlighted fields.",
+            fields: { body: "Body must contain the exact {{name}} placeholder." },
+          },
+        }),
+      }),
+    )
+    render(<App />)
+    const user = userEvent.setup()
+    await user.clear(screen.getByLabelText("Body"))
+    await user.type(screen.getByLabelText("Body"), "No token")
+    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+
+    await waitFor(() => expect(screen.getByText("Body must contain the exact {{name}} placeholder.")).toBeInTheDocument())
+  })
+})
