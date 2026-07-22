@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ArrowRight, CheckCircle2, FlaskConical, Gauge, LockKeyhole, Mail, ShieldCheck } from "lucide-react"
+import { ArrowRight, BadgeCheck, CheckCircle2, Cpu, FlaskConical, Gauge, LockKeyhole, Mail, MoreHorizontal, PencilLine, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -162,15 +162,37 @@ export default function App() {
                 </div>
               </CardHeader>
                 <CardContent>
-                  <div className="rounded-xl border bg-muted/30 p-5">
-                    <img
-                      src="/bulksendmail/tamakun-promo.png"
-                      alt="Abstract Tamakun technology campaign visual"
-                      className="mb-5 aspect-[16/9] w-full rounded-lg object-cover"
-                    />
-                    <p className="text-sm font-semibold">{previewSubject || "Your subject"}</p>
-                    <Separator className="my-4" />
-                    <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{previewBody || "Your message body"}</p>
+                  <div className="overflow-hidden rounded-xl border bg-muted/40">
+                    <div className="flex items-center justify-between gap-3 border-b bg-background px-4 py-3">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <div aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">T</div>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">Tamakun <span className="font-normal text-muted-foreground">&lt;hello@tamakun.sa&gt;</span></p>
+                          <p className="text-xs text-muted-foreground">to Test Customer</p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+                        <span className="hidden sm:inline">Just now</span>
+                        <MoreHorizontal aria-label="More message actions" className="size-4" />
+                      </div>
+                    </div>
+                    <div className="bg-muted/20 p-3 sm:p-5">
+                      <article aria-label="Email message" className="mx-auto max-w-[600px] overflow-hidden rounded-lg border bg-background shadow-sm">
+                        <div className="px-5 pb-4 pt-5 sm:px-6">
+                          <h3 className="text-base font-semibold leading-6">{previewSubject || "Your subject"}</h3>
+                          <p className="mt-1 text-xs text-muted-foreground">Tamakun · Promotional preview</p>
+                        </div>
+                        <Separator />
+                        <div className="p-5 sm:p-6">
+                          <img
+                            src="/bulksendmail/tamakun-promo.png"
+                            alt="Abstract Tamakun technology campaign visual"
+                            className="mb-6 aspect-[16/9] w-full rounded-lg object-cover"
+                          />
+                          <p className="whitespace-pre-wrap text-sm leading-6 text-foreground/80">{previewBody || "Your message body"}</p>
+                        </div>
+                      </article>
+                    </div>
                   </div>
                 </CardContent>
                 </Card>
@@ -231,6 +253,35 @@ export default function App() {
               </Card>
             </section>
           </form>
+
+          <section aria-labelledby="how-it-works-heading" className="border-t pt-10">
+            <div className="max-w-2xl">
+              <p className="text-sm font-medium text-muted-foreground">The rehearsal loop</p>
+              <h2 id="how-it-works-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete dry run in three contained steps. The Worker proves the message without storing recipients or sending a campaign.</p>
+            </div>
+            <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
+              {[
+                [PencilLine, "Compose", "Write a subject and body with the exact {{name}} token."],
+                [Cpu, "Personalize", "The Worker streams one million deterministic recipients through the template."],
+                [BadgeCheck, "Verify", "Inspect metrics, checksum, and fixed samples from the same invocation."],
+              ].map(([Icon, title, description], index) => (
+                <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
+                  {index > 0 && <ArrowRight aria-hidden="true" className="absolute -left-3 top-1/2 z-10 hidden size-6 -translate-y-1/2 rounded-full border bg-background p-1 text-muted-foreground md:block" />}
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-9 items-center justify-center rounded-full bg-primary/10 text-primary">
+                      <Icon aria-hidden="true" className="size-4" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-semibold">{title as string}</p>
+                      <p className="text-xs text-muted-foreground">Step {index + 1}</p>
+                    </div>
+                  </div>
+                  <p className="mt-4 text-sm leading-6 text-muted-foreground">{description as string}</p>
+                </div>
+              ))}
+            </div>
+          </section>
         </section>
 
         <footer className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
