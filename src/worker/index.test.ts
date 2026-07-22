@@ -60,13 +60,11 @@ describe("Worker API", () => {
   })
 
   it("returns a browser job without requiring paid queue bindings", async () => {
-    const { env, messages } = asyncEnv("4", "browser")
-    const response = await post("/bulksendmail/api/dry-run", { subject: "Hello {{name}}", body: "Hi {{name}}" }, env)
+    const response = await post("/bulksendmail/api/dry-run", { subject: "Hello {{name}}", body: "Hi {{name}}" }, { PROCESSING_MODE: "browser", BATCH_WORKERS: "4" } as never)
     const body = await response.json()
 
     expect(response.status).toBe(202)
     expect(body).toMatchObject({ mode: "browser", totalBatches: 4, batchSize: 250_000 })
-    expect(messages).toHaveLength(0)
   })
 
   it("returns the documented validation error shape", async () => {

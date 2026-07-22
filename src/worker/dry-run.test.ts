@@ -26,6 +26,8 @@ describe("runDryRun", () => {
     expect(ranges[0]).toMatchObject({ batchIndex: 0, start: 1, end: 250_000 })
     expect(ranges[3]).toMatchObject({ batchIndex: 3, start: 750_001, end: RECIPIENT_COUNT })
     expect(ranges.reduce((total, range) => total + range.end - range.start + 1, 0)).toBe(RECIPIENT_COUNT)
+    expect(ranges.every((range, index) => index === 0 ? range.start === 1 : range.start === ranges[index - 1].end + 1)).toBe(true)
+    expect(ranges.at(-1)?.end).toBe(RECIPIENT_COUNT)
     expect(resolveBatchWorkers("0")).toBe(20)
     expect(resolveBatchWorkers("4")).toBe(4)
   })

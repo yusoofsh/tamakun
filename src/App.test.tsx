@@ -14,11 +14,12 @@ describe("Tamakun UI", () => {
   it("renders the live preview and keeps email sending disabled", () => {
     render(<App />)
 
+    expect(screen.getByText(/No recipient list is uploaded or stored\./)).toBeInTheDocument()
     expect(screen.getByText(/Hi Noura Al-Salem,/)).toBeInTheDocument()
     expect(screen.getByText(/Hi Noura Al-Salem,[\s\S]*customer connection/)).toBeInTheDocument()
     expect(screen.getByRole("img", { name: /Tamakun technology/i })).toBeInTheDocument()
     expect(screen.getByText("Noura Al-Salem")).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: /email not configured/i })).toBeDisabled()
+    expect(screen.getByRole("button", { name: /campaign sending disabled/i })).toBeDisabled()
   })
 
   it("supports keyboard editing and shows a successful proof", async () => {
@@ -49,6 +50,7 @@ describe("Tamakun UI", () => {
 
     await user.click(screen.getByRole("button", { name: /run dry run/i }))
     await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
+    expect(screen.getByRole("status")).toHaveTextContent("Dry run complete. No campaign was sent.")
     expect(screen.getByText("fnv1a32-4d41f6f0")).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledWith(
       "/bulksendmail/api/dry-run",
@@ -70,6 +72,7 @@ describe("Tamakun UI", () => {
         { index: 1000000, name: "Customer 1000000", email: "customer-1000000@example.invalid" },
       ],
     }
+    let resolveCompletion: (value: { ok: boolean; json: () => Promise<unknown> }) => void = () => undefined
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce({
@@ -78,12 +81,15 @@ describe("Tamakun UI", () => {
         json: async () => ({ jobId: "job-1", status: "queued", totalBatches: 20, batchSize: 50000, statusUrl: "/status/job-1", eventsUrl: "/events/job-1" }),
       })
       .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "running", totalBatches: 20, completedBatches: 10, processed: 500000, personalized: 500000 }) })
-      .mockResolvedValueOnce({ ok: true, json: async () => ({ status: "complete", totalBatches: 20, completedBatches: 20, processed: 1_000_000, personalized: 1_000_000, result }) })
+      .mockImplementationOnce(() => new Promise<{ ok: boolean; json: () => Promise<unknown> }>((resolve) => { resolveCompletion = resolve }))
     vi.stubGlobal("fetch", fetchMock)
     vi.stubGlobal("WebSocket", undefined)
     render(<App />)
 
     await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await waitFor(() => expect(screen.getByText("Batches processing: 10 of 20 batches complete.")).toBeInTheDocument())
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
+    resolveCompletion({ ok: true, json: async () => ({ status: "complete", totalBatches: 20, completedBatches: 20, processed: 1_000_000, personalized: 1_000_000, result }) })
     await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
     expect(screen.getByText("fnv1a32-batches-4d41f6f0")).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith("/status/job-1")

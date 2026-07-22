@@ -58,10 +58,6 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
     return errorResponse(400, "VALIDATION_ERROR", "Please correct the highlighted fields.", validation.fields)
   }
 
-  if (!env.BATCH_QUEUE || !env.DRY_RUN_JOBS) {
-    return errorResponse(503, "ASYNC_NOT_CONFIGURED", "Batch processing is not configured yet.")
-  }
-
   try {
     const jobId = crypto.randomUUID()
     const batchWorkers = resolveBatchWorkers(env.BATCH_WORKERS)
@@ -69,6 +65,9 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
     const urls = jobUrls(request, jobId)
     if (env.PROCESSING_MODE === "browser") {
       return json({ jobId, mode: "browser", status: "queued", totalBatches: ranges.length, batchSize: Math.ceil(RECIPIENT_COUNT / ranges.length), ...urls }, 202)
+    }
+    if (!env.BATCH_QUEUE || !env.DRY_RUN_JOBS) {
+      return errorResponse(503, "ASYNC_NOT_CONFIGURED", "Batch processing is not configured yet.")
     }
     const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(jobId))
     const state: DryRunJobState = {

@@ -16,7 +16,8 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
-import { aggregateBatchChecksum, createBatchRanges, type DryRunBatchResult, type DryRunResult } from "./worker/dry-run"
+import { runBrowserBatchPool } from "./client/browser-worker-pool"
+import { aggregateBatchChecksum, createBatchRanges, type DryRunResult } from "./worker/dry-run"
 
 type ApiError = { code: string; message: string; fields?: Record<string, string> }
 type JobProgress = { status: "queued" | "running" | "complete" | "failed"; totalBatches: number; completedBatches: number; processed: number; personalized: number; batchStates?: Record<number, "queued" | "running" | "complete" | "failed">; result?: DryRunResult; error?: ApiError }
@@ -48,38 +49,30 @@ async function runBrowserDryRun(job: AsyncDryRunResponse, subject: string, body:
   const startedAt = Date.now()
   const ranges = createBatchRanges(job.totalBatches)
   const batchStates: Record<number, "queued" | "running" | "complete" | "failed"> = Object.fromEntries(ranges.map(({ batchIndex }) => [batchIndex, "queued"]))
-  const results: DryRunBatchResult[] = []
-  const update = () => onProgress({ status: results.length === ranges.length ? "complete" : "running", totalBatches: ranges.length, completedBatches: results.length, processed: results.reduce((sum, item) => sum + item.processed, 0), personalized: results.reduce((sum, item) => sum + item.personalized, 0), batchStates: { ...batchStates } })
+  let completedBatches = 0
+  let processed = 0
+  let personalized = 0
+  const update = () => onProgress({ status: completedBatches === ranges.length ? "complete" : "running", totalBatches: ranges.length, completedBatches, processed, personalized, batchStates: { ...batchStates } })
   onProgress({ status: "queued", totalBatches: ranges.length, completedBatches: 0, processed: 0, personalized: 0, batchStates: { ...batchStates } })
 
-  await Promise.all(ranges.map((range) => new Promise<void>((resolve, reject) => {
-    const worker = new Worker(new URL("./client/dry-run-worker.ts", import.meta.url), { type: "module" })
-    batchStates[range.batchIndex] = "running"
-    update()
-    worker.onmessage = (event: MessageEvent<{ ok: true; result: DryRunBatchResult } | { ok: false; error: ApiError }>) => {
-      worker.terminate()
-      if (!event.data.ok) {
-        batchStates[range.batchIndex] = "failed"
-        reject(event.data.error)
-        return
+  const results = await runBrowserBatchPool({
+    ranges,
+    subject,
+    body,
+    onBatchStateChange: (range, state, batchResult) => {
+      batchStates[range.batchIndex] = state
+      if (batchResult) {
+        completedBatches += 1
+        processed += batchResult.processed
+        personalized += batchResult.personalized
       }
-      batchStates[range.batchIndex] = "complete"
-      results.push(event.data.result)
       update()
-      resolve()
-    }
-    worker.onerror = () => {
-      worker.terminate()
-      batchStates[range.batchIndex] = "failed"
-      reject({ code: "BROWSER_WORKER_FAILED", message: "A browser batch worker failed." } satisfies ApiError)
-    }
-    worker.postMessage({ type: "run", input: { subject, body, ...range } })
-  })))
+    },
+  })
 
   const samples = results.flatMap((item) => item.samples)
   const elapsedMs = Math.max(0, Date.now() - startedAt)
-  const processed = results.reduce((sum, item) => sum + item.processed, 0)
-  return { processed, personalized: results.reduce((sum, item) => sum + item.personalized, 0), elapsedMs, recipientsPerSecond: elapsedMs === 0 ? processed : Math.round((processed / elapsedMs) * 1_000), checksum: aggregateBatchChecksum(results), samples: [samples.find((sample) => sample.index === 1)!, samples.find((sample) => sample.index === 500_000)!, samples.find((sample) => sample.index === 1_000_000)!] }
+  return { processed, personalized, elapsedMs, recipientsPerSecond: elapsedMs === 0 ? processed : Math.round((processed / elapsedMs) * 1_000), checksum: aggregateBatchChecksum(results), samples: [samples.find((sample) => sample.index === 1)!, samples.find((sample) => sample.index === 500_000)!, samples.find((sample) => sample.index === 1_000_000)!] }
 }
 
 async function pollJob(statusUrl: string, onProgress: (progress: JobProgress) => void): Promise<DryRunResult> {
@@ -201,7 +194,7 @@ export default function App() {
               Prove your message before it leaves the building.
             </h1>
             <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
-              Personalize a deterministic audience across N isolated workers, then inspect measurable proof without storing a single recipient.
+              No recipient list is uploaded or stored. This rehearsal generates a deterministic synthetic audience in a bounded browser-worker pool, then shows measurable proof without sending a campaign.
             </p>
 
           </div>
@@ -216,7 +209,7 @@ export default function App() {
                     <CardTitle id="compose-heading">Compose</CardTitle>
                     <CardDescription className="mt-1">The prefilled sample is ready to run. Edit it only when you want to test another message with the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> token.</CardDescription>
                   </div>
-                  <Badge variant="outline" className="shrink-0">1,000,000 rows</Badge>
+                  <Badge variant="outline" className="shrink-0">1,000,000 synthetic recipients</Badge>
                 </div>
               </CardHeader>
               <CardContent>
@@ -291,7 +284,7 @@ export default function App() {
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <CardTitle id="run-heading">Run &amp; result</CardTitle>
-                      <CardDescription>Run the ready-made rehearsal, watch each worker, and inspect the proof it produces.</CardDescription>
+                      <CardDescription>Run the ready-made rehearsal, watch each batch, and inspect the proof it produces.</CardDescription>
                     </div>
                     <Badge variant={runStatus === "Needs attention" ? "destructive" : runStatus === "Complete" ? "default" : "secondary"}>{runStatus}</Badge>
                   </div>
@@ -303,9 +296,9 @@ export default function App() {
                       {busy ? "Processing 1,000,000 recipients…" : "Run dry run"}
                       {!busy && <ArrowRight data-icon="inline-end" />}
                     </Button>
-                    <Button type="button" variant="outline" size="lg" isDisabled aria-label="Email not configured">
+                    <Button type="button" variant="outline" size="lg" isDisabled aria-label="Campaign sending disabled in this dry run">
                       <LockKeyhole data-icon="inline-start" />
-                      Email not configured
+                      Campaign sending disabled
                     </Button>
                   </div>
 
@@ -317,20 +310,17 @@ export default function App() {
                   )}
 
                   {busy && progress && (
-                    <div aria-live="polite" className="rounded-xl border bg-muted/20 p-4">
+                    <div className="rounded-xl border bg-muted/20 p-4">
+                      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{progress.status === "queued" ? "Batches queued" : "Batches processing"}: {progress.completedBatches} of {progress.totalBatches} batches complete.</p>
                       <div className="flex items-center justify-between gap-3 text-sm">
-                        <span className="font-medium">{progress.status === "queued" ? "Queued batch jobs" : "Processing batch jobs"}</span>
+                        <span className="font-medium">{progress.status === "queued" ? "Queued batches" : "Processing batches"}</span>
                         <span className="tabular-nums text-muted-foreground">{progress.completedBatches}/{progress.totalBatches} complete</span>
                       </div>
-                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5" aria-label="Individual worker batch progress">
+                      <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5" aria-label="Individual batch status">
                         {Array.from({ length: progress.totalBatches }, (_, batchIndex) => {
                           const status = progress.batchStates?.[batchIndex] ?? (batchIndex < progress.completedBatches ? "complete" : "queued")
-                          const value = status === "complete" ? 100 : status === "running" ? 55 : 8
                           return <div key={batchIndex} className="rounded-md border bg-background/70 p-2" title={`Batch ${batchIndex + 1}: ${status}`}>
-                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>Worker {batchIndex + 1}</span><span className="capitalize">{status}</span></div>
-                            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-label={`Worker ${batchIndex + 1} batch progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={value}>
-                              <div className={`h-full rounded-full transition-[width] duration-300 ${status === "complete" ? "bg-primary" : status === "running" ? "bg-amber-500" : "bg-muted-foreground/30"}`} style={{ width: `${value}%` }} />
-                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-muted-foreground"><span>Batch {batchIndex + 1}</span><span className={`capitalize ${status === "complete" ? "text-primary" : status === "running" ? "text-amber-700" : ""}`}>{status}</span></div>
                           </div>
                         })}
                       </div>
@@ -339,13 +329,14 @@ export default function App() {
                   )}
 
                   {result && (
-                    <div aria-live="polite" className="flex flex-col gap-5 rounded-xl border border-primary/20 bg-primary/[0.03] p-5">
+                    <div className="flex flex-col gap-5 rounded-xl border border-primary/20 bg-primary/[0.03] p-5">
+                      <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">Dry run complete. No campaign was sent.</p>
                       <div>
                         <div className="flex items-center gap-2">
                           <CheckCircle2 aria-hidden="true" className="size-5 text-primary" />
                           <h3 className="text-base font-semibold">Dry run complete</h3>
                         </div>
-                        <p className="mt-1 text-sm text-muted-foreground">Every synthetic recipient was personalized in this invocation.</p>
+                        <p className="mt-1 text-sm text-muted-foreground">Every synthetic recipient was personalized in this invocation. No campaign was queued or sent.</p>
                       </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
@@ -376,7 +367,7 @@ export default function App() {
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
               {[
                 [PencilLine, "Write the message", "The sample template is already filled in; edit it only for a different rehearsal."],
-                [Cpu, "Run the rehearsal", "Tamakun splits one million synthetic recipients into parallel workers and personalizes each range."],
+                [Cpu, "Run the rehearsal", "Tamakun splits one million synthetic recipients into batches and schedules them through a bounded browser-worker pool."],
                 [BadgeCheck, "Review the proof", "Watch progress, then inspect speed, checksum, and three representative samples."],
               ].map(([Icon, title, description], index) => (
                 <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
@@ -437,9 +428,9 @@ export default function App() {
                 <div className="my-4 flex items-center gap-3" aria-hidden="true"><div className="h-px flex-1 bg-border" /><span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">execution plane</span><div className="h-px flex-1 bg-border" /></div>
                 <div className="grid gap-3 lg:grid-cols-2">
                   <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.04] p-4">
-                    <div className="flex items-center gap-2"><Monitor aria-hidden="true" className="size-4 text-amber-700" /><p className="text-sm font-semibold">Free mode · browser workers</p></div>
-                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">N module workers</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">local aggregator</span><Radio aria-hidden="true" className="ml-auto size-3.5 text-amber-700" /></div>
-                    <p className="mt-3 text-xs leading-5 text-muted-foreground">Synthetic ranges stay in the browser. Progress updates are posted back to the React thread; no recipient rows are uploaded.</p>
+                    <div className="flex items-center gap-2"><Monitor aria-hidden="true" className="size-4 text-amber-700" /><p className="text-sm font-semibold">Free mode · browser batch pool</p></div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">N batches</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">bounded module Worker pool</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">local aggregator</span><Radio aria-hidden="true" className="ml-auto size-3.5 text-amber-700" /></div>
+                    <p className="mt-3 text-xs leading-5 text-muted-foreground">Synthetic ranges stay in the browser. Batches report queued, running, or complete; no recipient rows are uploaded.</p>
                   </div>
                   <div className="rounded-lg border border-sky-500/30 bg-sky-500/[0.04] p-4">
                     <div className="flex items-center gap-2"><Cloud aria-hidden="true" className="size-4 text-sky-700" /><p className="text-sm font-semibold">Paid mode · Cloudflare workers</p><span className="ml-auto rounded-full border border-sky-500/30 px-2 py-0.5 text-[10px] font-medium text-sky-800">standby</span></div>
@@ -448,7 +439,7 @@ export default function App() {
                   </div>
                 </div>
                 <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  {[[Database, "No audience storage", "Only templates, counters, digests, and three samples cross the coordinator boundary."], [Radio, "Realtime feedback", "Each worker reports queued, running, or complete so the UI can show individual progress."], [LockKeyhole, "Dry-run boundary", "No campaign send occurs; Email Service stays disabled until separately approved and configured."]].map(([Icon, title, description]) => <div key={title as string} className="rounded-lg border bg-muted/20 p-4"><Icon aria-hidden="true" className="size-4 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{title as string}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{description as string}</p></div>)}
+                  {[[Database, "No audience storage", "Only templates, counters, digests, and three samples cross the coordinator boundary."], [Radio, "Realtime feedback", "Each batch reports queued, running, or complete so the UI can show honest status."], [LockKeyhole, "Dry-run boundary", "No campaign send occurs; Email Service stays disabled until separately approved and configured."]].map(([Icon, title, description]) => <div key={title as string} className="rounded-lg border bg-muted/20 p-4"><Icon aria-hidden="true" className="size-4 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{title as string}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{description as string}</p></div>)}
                 </div>
               </div>
               <figcaption className="border-t px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6">Diagram legend: amber is the no-billing browser path; blue is the future paid server path. Both produce the same deterministic proof contract.</figcaption>
