@@ -12,7 +12,7 @@ Codex transcript source: `~/.codex/sessions/2026/07/22/rollout-2026-07-22T19-42-
 
 Public shared conversation:
 
-<https://chatgpt.com/share/6a6101f2-fbc0-83ec-b769-665390ae521a>
+<https://chatgpt.com/share/6a610f7f-a6d8-83ec-bae6-1505870d5aca>
 
 The linked conversation is the chronological visible ChatGPT record covering:
 
@@ -815,7 +815,7 @@ It now includes:
 
 The Queue and Durable Object metrics remain `0` intentionally because the live deployment is still using `PROCESSING_MODE=browser`. They will activate when switching to paid Cloudflare processing.
 
-Deployment: `a62f2e56-8db4-4c33-8251-1a037ea91c56`  
+Deployment: `a62f2e56-8db4-4c33-8251-1a037ea91c56`
 Commit: `de6cb2e`
 
 ### User
@@ -841,7 +841,7 @@ Removed the redundant technical-card grid.
 
 The updated version is live.
 
-Deployment: `521ab6f9-bded-4e74-a09c-3ccd0e985aa7`  
+Deployment: `521ab6f9-bded-4e74-a09c-3ccd0e985aa7`
 Commit: `480e80a`
 
 ### User
@@ -908,18 +908,18 @@ That is too much for one visual block.
 
 Recommended structure:
 
-1. **Write the message**  
+1. **Write the message**
    Add a subject and body using `{{name}}`.
 
-2. **Run the rehearsal**  
+2. **Run the rehearsal**
    Tamakun splits one million synthetic recipients into parallel workers and personalizes each range.
 
-3. **Review the proof**  
+3. **Review the proof**
    See progress, processing speed, checksum, and three representative samples.
 
 Then add a small collapsed section underneath:
 
-> **Technical details**  
+> **Technical details**
 > Browser mode uses Web Workers. The paid deployment uses Cloudflare Queues and a Durable Object for server-side coordination. Both modes retain only counters, checksums, and samples—not recipient rows.
 
 I would remove the detailed “two execution planes” diagram from the main flow and place it behind “Technical details.” The primary audience needs to understand the action and outcome first; the infrastructure can remain available without competing with it.
@@ -974,7 +974,7 @@ Implemented and deployed all recommendations.
 - Verified typecheck, lint, tests, build, and Wrangler dry-run.
 - Live API smoke test returns `202` with a browser-mode job contract.
 
-Deployed Worker version: `4a088c68-925a-41d5-9fa3-8843b43f4fe0`  
+Deployed Worker version: `4a088c68-925a-41d5-9fa3-8843b43f4fe0`
 Live at [tamakun.yusoofsh.id/bulksendmail](https://tamakun.yusoofsh.id/bulksendmail/)
 
 ### User
@@ -1053,7 +1053,7 @@ Also completed the full implementation/reviewer cycle:
 
 Live verification processed 1,000,000 recipients in 2,495 ms with checksum `fnv1a32-batches-add01389`.
 
-Production version: `100db6d5-9799-4541-bced-a02ec5a0f8e6`  
+Production version: `100db6d5-9799-4541-bced-a02ec5a0f8e6`
 [View the deployed Tamakun page](https://tamakun.yusoofsh.id/bulksendmail/)
 
 Completed in approximately 37 minutes.
@@ -3526,7 +3526,7 @@ The recruiter requires the complete visible AI-assisted workflow: every user pro
 3. The ChatGPT conversation link that I will provide below.
 
 ChatGPT conversation:
-https://chatgpt.com/share/6a6101f2-fbc0-83ec-b769-665390ae521a
+https://chatgpt.com/share/6a610f7f-a6d8-83ec-bae6-1505870d5aca
 
 ## Output
 
@@ -3551,7 +3551,7 @@ Explain briefly that this document contains:
 
 Include the public ChatGPT shared-conversation link:
 
-https://chatgpt.com/share/6a6101f2-fbc0-83ec-b769-665390ae521a
+https://chatgpt.com/share/6a610f7f-a6d8-83ec-bae6-1505870d5aca
 
 State that the link contains the chronological visible conversation covering:
 
@@ -3665,7 +3665,7 @@ Created [AI-CONVERSATION.md](/Users/yusoofsh/Developer/Community/bulksendmail/AI
 - Source rollout: `~/.codex/sessions/2026/07/22/rollout-2026-07-22T19-42-58-019f89d9-c6e8-7133-a002-e81161503cd4.jsonl`
 - Transcript: 44 User entries and 112 Codex entries
 - Starts at the first MVP implementation prompt and ends at the final verified handoff
-- [ChatGPT shared conversation](https://chatgpt.com/share/6a6101f2-fbc0-83ec-b769-665390ae521a) included and reachable
+- [ChatGPT shared conversation](https://chatgpt.com/share/6a610f7f-a6d8-83ec-bae6-1505870d5aca) included and reachable
 - Explicit markers: 9 truncations, 8 redactions, 1 Markdown normalization
 - Markdown rendering and balanced code fences verified
 - No credentials or real recipient addresses found; only `example.invalid` remains
