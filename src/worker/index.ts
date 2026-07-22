@@ -1,4 +1,4 @@
-import { BATCH_COUNT, BATCH_SIZE, runDryRunBatch, validateDryRunInput, type DryRunBatchInput, type DryRunInput } from "./dry-run"
+import { RECIPIENT_COUNT, createBatchRanges, resolveBatchWorkers, runDryRunBatch, validateDryRunInput, type DryRunBatchInput, type DryRunInput } from "./dry-run"
 import { DryRunJob, type DryRunJobState } from "./job-coordinator"
 
 const PREFIX = "/bulksendmail"
@@ -17,6 +17,7 @@ type RuntimeEnv = {
   ASSETS?: { fetch: (request: Request) => Promise<Response> }
   BATCH_QUEUE?: QueueLike<BatchMessage>
   DRY_RUN_JOBS?: DurableObjectNamespaceLike
+  BATCH_WORKERS?: string
 }
 
 function json(value: unknown, status = 200): Response {
@@ -62,12 +63,14 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
 
   try {
     const jobId = crypto.randomUUID()
+    const batchWorkers = resolveBatchWorkers(env.BATCH_WORKERS)
+    const ranges = createBatchRanges(batchWorkers)
     const urls = jobUrls(request, jobId)
     const coordinator = env.DRY_RUN_JOBS.get(env.DRY_RUN_JOBS.idFromName(jobId))
     const state: DryRunJobState = {
       jobId,
       status: "queued",
-      totalBatches: BATCH_COUNT,
+      totalBatches: ranges.length,
       completedBatches: 0,
       processed: 0,
       personalized: 0,
@@ -79,16 +82,15 @@ async function handleDryRun(request: Request, env: RuntimeEnv): Promise<Response
 
     const value = input as DryRunInput
     await env.BATCH_QUEUE.sendBatch(
-      Array.from({ length: BATCH_COUNT }, (_, batchIndex) => {
-        const start = batchIndex * BATCH_SIZE + 1
+      ranges.map(({ batchIndex, start, end }) => {
         return {
-          body: { jobId, subject: value.subject, body: value.body, start, end: start + BATCH_SIZE - 1 },
+          body: { jobId, subject: value.subject, body: value.body, batchIndex, start, end },
           contentType: "json" as const,
         }
       }),
     )
 
-    return json({ jobId, status: state.status, totalBatches: state.totalBatches, batchSize: BATCH_SIZE, ...urls }, 202)
+    return json({ jobId, status: state.status, totalBatches: state.totalBatches, batchSize: Math.ceil(RECIPIENT_COUNT / ranges.length), ...urls }, 202)
   } catch {
     return errorResponse(500, "INTERNAL_ERROR", "The dry run could not be completed.")
   }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import worker from "./index"
 
-function asyncEnv() {
+function asyncEnv(batchWorkers?: string) {
   const messages: unknown[] = []
   let state: unknown
   const coordinator = {
@@ -15,6 +15,7 @@ function asyncEnv() {
     env: {
       BATCH_QUEUE: { sendBatch: async (batch: Iterable<unknown>) => messages.push(...batch) },
       DRY_RUN_JOBS: { idFromName: (id: string) => id, get: () => coordinator },
+      ...(batchWorkers ? { BATCH_WORKERS: batchWorkers } : {}),
     } as never,
   }
 }
@@ -43,6 +44,18 @@ describe("Worker API", () => {
     expect(response.status).toBe(202)
     expect(body).toMatchObject({ status: "queued", totalBatches: 20, batchSize: 50_000 })
     expect(messages).toHaveLength(20)
+  })
+
+  it("fans out the configured number of worker batches", async () => {
+    const { env, messages } = asyncEnv("4")
+    const response = await post("/bulksendmail/api/dry-run", { subject: "Hello {{name}}", body: "Hi {{name}}" }, env)
+    const body = await response.json()
+
+    expect(response.status).toBe(202)
+    expect(body).toMatchObject({ totalBatches: 4, batchSize: 250_000 })
+    expect(messages).toHaveLength(4)
+    expect((messages[0] as { body: { start: number; end: number } }).body).toMatchObject({ start: 1, end: 250_000 })
+    expect((messages[3] as { body: { start: number; end: number } }).body).toMatchObject({ start: 750_001, end: 1_000_000 })
   })
 
   it("returns the documented validation error shape", async () => {

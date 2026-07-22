@@ -1,6 +1,8 @@
 export const RECIPIENT_COUNT = 1_000_000
 export const BATCH_SIZE = 50_000
 export const BATCH_COUNT = RECIPIENT_COUNT / BATCH_SIZE
+export const DEFAULT_BATCH_WORKERS = BATCH_COUNT
+export const MAX_BATCH_WORKERS = 100
 
 export type DryRunInput = {
   subject: string
@@ -24,7 +26,7 @@ export type DryRunResult = {
   samples: [DryRunSample, DryRunSample, DryRunSample]
 }
 
-export type DryRunBatchInput = DryRunInput & { start: number; end: number }
+export type DryRunBatchInput = DryRunInput & { batchIndex: number; start: number; end: number }
 
 export type DryRunBatchResult = {
   batchIndex: number
@@ -34,6 +36,20 @@ export type DryRunBatchResult = {
   personalized: number
   checksum: string
   samples: DryRunSample[]
+}
+
+export function resolveBatchWorkers(value: unknown): number {
+  const parsed = typeof value === "string" && /^\d+$/.test(value) ? Number(value) : DEFAULT_BATCH_WORKERS
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= MAX_BATCH_WORKERS ? parsed : DEFAULT_BATCH_WORKERS
+}
+
+export function createBatchRanges(workerCount: number): Array<{ batchIndex: number; start: number; end: number }> {
+  const count = resolveBatchWorkers(String(workerCount))
+  return Array.from({ length: count }, (_, batchIndex) => ({
+    batchIndex,
+    start: Math.floor((batchIndex * RECIPIENT_COUNT) / count) + 1,
+    end: Math.floor(((batchIndex + 1) * RECIPIENT_COUNT) / count),
+  }))
 }
 
 type ValidationResult =
@@ -142,7 +158,7 @@ export function runDryRunBatch(input: DryRunBatchInput): DryRunBatchResult {
   }
 
   return {
-    batchIndex: Math.floor((input.start - 1) / BATCH_SIZE),
+    batchIndex: input.batchIndex,
     start: input.start,
     end: input.end,
     processed: input.end - input.start + 1,

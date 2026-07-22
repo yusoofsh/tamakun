@@ -33,7 +33,7 @@ describe("DryRunJob", () => {
     await coordinator.fetch(new Request("https://job/init", { method: "POST", body: JSON.stringify(initial) }))
     for (let batchIndex = 0; batchIndex < BATCH_COUNT; batchIndex += 1) {
       const start = batchIndex * BATCH_SIZE + 1
-      const batch = runDryRunBatch({ subject: "Hello {{name}}", body: "Hi {{name}}", start, end: start + BATCH_SIZE - 1 })
+      const batch = runDryRunBatch({ batchIndex, subject: "Hello {{name}}", body: "Hi {{name}}", start, end: start + BATCH_SIZE - 1 })
       await coordinator.fetch(new Request("https://job/batch", { method: "POST", body: JSON.stringify(batch) }))
     }
 
@@ -60,7 +60,7 @@ describe("DryRunJob", () => {
       samples: {},
       batchResults: {},
     }
-    const batch = runDryRunBatch({ subject: "Hello {{name}}", body: "Hi {{name}}", start: 1, end: 1 })
+    const batch = runDryRunBatch({ batchIndex: 0, subject: "Hello {{name}}", body: "Hi {{name}}", start: 1, end: 1 })
     await coordinator.fetch(new Request("https://job/init", { method: "POST", body: JSON.stringify(initial) }))
     await coordinator.fetch(new Request("https://job/batch", { method: "POST", body: JSON.stringify(batch) }))
     await coordinator.fetch(new Request("https://job/batch", { method: "POST", body: JSON.stringify(batch) }))

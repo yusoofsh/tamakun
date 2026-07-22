@@ -330,12 +330,12 @@ export default function App() {
             <div className="max-w-2xl">
               <p className="text-sm font-medium text-muted-foreground">The rehearsal loop</p>
               <h2 id="how-it-works-heading" className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">How it works</h2>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete asynchronous dry run in three contained steps. A queue fans out twenty 50,000-recipient jobs while a Durable Object aggregates live progress—without storing recipients or sending a campaign.</p>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground">A complete asynchronous dry run in three contained steps. A queue fans out N balanced recipient jobs across Worker executions while a Durable Object aggregates live progress—without storing recipients or sending a campaign.</p>
             </div>
             <div className="mt-6 grid gap-3 md:grid-cols-3 md:gap-0">
               {[
                 [PencilLine, "Compose", "Write a subject and body with the exact {{name}} token."],
-                [Cpu, "Personalize", "Queue consumers run twenty 50,000-recipient batches across Worker executions."],
+                [Cpu, "Personalize", "Queue consumers run N balanced batches across independently scheduled Worker executions."],
                 [BadgeCheck, "Verify", "Inspect metrics, checksum, and fixed samples from the same invocation."],
               ].map(([Icon, title, description], index) => (
                 <div key={title as string} className="relative rounded-xl border bg-card p-5 md:rounded-none md:border-r-0 first:md:rounded-l-xl first:md:border-r-0 last:md:rounded-r-xl last:md:border-r">
@@ -362,7 +362,7 @@ export default function App() {
               <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Batch runtime</p>
                 <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium">
-                  {['Validate', 'Enqueue 20', 'Run batches', 'Stream status', 'Aggregate proof'].map((label, index) => <span key={label} className="flex items-center gap-2"><span className="rounded-md border bg-background px-2.5 py-1.5">{index + 1}. {label}</span>{index < 4 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />}</span>)}
+                  {['Validate', 'Enqueue N', 'Run batches', 'Stream status', 'Aggregate proof'].map((label, index) => <span key={label} className="flex items-center gap-2"><span className="rounded-md border bg-background px-2.5 py-1.5">{index + 1}. {label}</span>{index < 4 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />}</span>)}
                 </div>
                 <p className="mt-4 text-sm leading-6 text-muted-foreground">Each job derives names and <code className="rounded bg-muted px-1 text-xs">example.invalid</code> addresses from its index. The coordinator retains only counters, batch digests, and samples at indexes 1, 500,000, and 1,000,000.</p>
               </article>

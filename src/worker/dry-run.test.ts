@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { runDryRun, validateDryRunInput } from "./dry-run"
+import { RECIPIENT_COUNT, createBatchRanges, resolveBatchWorkers, runDryRun, validateDryRunInput } from "./dry-run"
 
 describe("dry-run validation", () => {
   it("requires the name placeholder in the body", () => {
@@ -20,6 +20,16 @@ describe("dry-run validation", () => {
 })
 
 describe("runDryRun", () => {
+  it("creates balanced ranges for a configurable worker count", () => {
+    const ranges = createBatchRanges(4)
+    expect(ranges).toHaveLength(4)
+    expect(ranges[0]).toMatchObject({ batchIndex: 0, start: 1, end: 250_000 })
+    expect(ranges[3]).toMatchObject({ batchIndex: 3, start: 750_001, end: RECIPIENT_COUNT })
+    expect(ranges.reduce((total, range) => total + range.end - range.start + 1, 0)).toBe(RECIPIENT_COUNT)
+    expect(resolveBatchWorkers("0")).toBe(20)
+    expect(resolveBatchWorkers("4")).toBe(4)
+  })
+
   it("personalizes deterministic recipients and returns the three samples", () => {
     const result = runDryRun({ subject: "Hello {{name}}", body: "Hi {{name}}" })
 
