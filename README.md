@@ -10,6 +10,7 @@ No real email is sent by either implementation.
 ## Submission guide
 
 - [Visual technical write-up](https://www.yusoofsh.id/static/tamakun)
+- [Downloadable submission source](https://www.yusoofsh.id/static/tamakun/source.zip)
 - [CLI implementation](./cli/index.ts)
 - [Deterministic CLI tests](./cli/index.test.ts)
 - [Complete visible AI-assisted workflow](./AI-CONVERSATION.md)
