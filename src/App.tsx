@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { ArrowRight, BadgeCheck, CheckCircle2, Cloud, Cpu, Database, FlaskConical, GitBranch, Hash, LockKeyhole, Mail, Monitor, MoreHorizontal, PencilLine, Radio, ShieldCheck } from "lucide-react"
+import { ArrowRight, BadgeCheck, CheckCircle2, Cloud, Cpu, FlaskConical, GitBranch, Hash, LockKeyhole, Mail, Monitor, MoreHorizontal, PencilLine, Radio, ShieldCheck } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -437,9 +437,6 @@ export default function App() {
                     <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px] font-medium"><span className="rounded border bg-background px-2 py-1">Queue</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">N consumers</span><ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" /><span className="rounded border bg-background px-2 py-1">Durable Object</span></div>
                     <p className="mt-3 text-xs leading-5 text-muted-foreground">Standby in the free deployment, so Queue and Durable Object metrics remain 0. When billing is enabled, the same ranges run in separate Worker executions and the coordinator streams live state.</p>
                   </div>
-                </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                  {[[Database, "No audience storage", "Only templates, counters, digests, and three samples cross the coordinator boundary."], [Radio, "Realtime feedback", "Each batch reports queued, running, or complete so the UI can show honest status."], [LockKeyhole, "Dry-run boundary", "No campaign send occurs; Email Service stays disabled until separately approved and configured."]].map(([Icon, title, description]) => <div key={title as string} className="rounded-lg border bg-muted/20 p-4"><Icon aria-hidden="true" className="size-4 text-muted-foreground" /><p className="mt-3 text-sm font-medium">{title as string}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{description as string}</p></div>)}
                 </div>
               </div>
               <figcaption className="border-t px-5 py-3 text-xs leading-5 text-muted-foreground sm:px-6">Diagram legend: amber is the no-billing browser path; blue is the future paid server path. Both produce the same deterministic proof contract.</figcaption>
