@@ -48,7 +48,7 @@ describe("Tamakun UI", () => {
     fireEvent.change(subject, { target: { value: "Hello {{name}}" } })
     await waitFor(() => expect(screen.getByText(/Hello Noura Al-Salem/)).toBeInTheDocument())
 
-    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await user.click(screen.getByRole("button", { name: /start dry run/i }))
     await waitFor(() => expect(screen.getByText("Dry run complete")).toBeInTheDocument())
     expect(screen.getByRole("status")).toHaveTextContent("Dry run complete. No campaign was sent.")
     expect(screen.getByText("fnv1a32-4d41f6f0")).toBeInTheDocument()
@@ -86,7 +86,7 @@ describe("Tamakun UI", () => {
     vi.stubGlobal("WebSocket", undefined)
     render(<App />)
 
-    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await user.click(screen.getByRole("button", { name: /start dry run/i }))
     await waitFor(() => expect(screen.getByText("Batches processing: 10 of 20 batches complete.")).toBeInTheDocument())
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3))
     resolveCompletion({ ok: true, json: async () => ({ status: "complete", totalBatches: 20, completedBatches: 20, processed: 1_000_000, personalized: 1_000_000, result }) })
@@ -114,7 +114,7 @@ describe("Tamakun UI", () => {
     const user = userEvent.setup()
     await user.clear(screen.getByLabelText("Body"))
     await user.type(screen.getByLabelText("Body"), "No token")
-    await user.click(screen.getByRole("button", { name: /run dry run/i }))
+    await user.click(screen.getByRole("button", { name: /start dry run/i }))
 
     await waitFor(() => expect(screen.getByText("Body must contain the exact {{name}} placeholder.")).toBeInTheDocument())
   })

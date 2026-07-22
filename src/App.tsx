@@ -293,7 +293,7 @@ export default function App() {
                   <div className="flex flex-col gap-3 sm:flex-row">
                     <Button type="submit" size="lg" className="flex-1" isDisabled={busy}>
                       {busy ? <Spinner data-icon="inline-start" /> : <FlaskConical data-icon="inline-start" />}
-                      {busy ? "Processing 1,000,000 recipients…" : "Run dry run"}
+                      {busy ? "Processing 1,000,000 recipients…" : "Start dry run"}
                       {!busy && <ArrowRight data-icon="inline-end" />}
                     </Button>
                     <Button type="button" variant="outline" size="lg" isDisabled aria-label="Campaign sending disabled in this dry run">
