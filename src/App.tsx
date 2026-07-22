@@ -281,6 +281,30 @@ export default function App() {
                 </div>
               ))}
             </div>
+            <div className="mt-4 grid gap-3 lg:grid-cols-2">
+              <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Request contract</p>
+                <pre className="mt-4 overflow-x-auto rounded-lg border bg-background p-4 text-xs leading-6 text-foreground"><code>{"POST /bulksendmail/api/dry-run\nContent-Type: application/json\n\n{ \"subject\": \"...\", \"body\": \"Hi {{name}}...\" }"}</code></pre>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">The Worker rejects malformed JSON and enforces a 1–200 character subject, a 1–5,000 character body, and the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> placeholder before processing begins.</p>
+              </article>
+              <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Single-pass runtime</p>
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-xs font-medium">
+                  {['Validate', 'Generate index', 'Personalize', 'Hash record', 'Return proof'].map((label, index) => <span key={label} className="flex items-center gap-2"><span className="rounded-md border bg-background px-2.5 py-1.5">{index + 1}. {label}</span>{index < 4 && <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" />}</span>)}
+                </div>
+                <p className="mt-4 text-sm leading-6 text-muted-foreground">Each synthetic name and <code className="rounded bg-muted px-1 text-xs">example.invalid</code> address is derived from its index. The loop retains only counters, the rolling 32-bit FNV-1a hash, and samples at indexes 1, 500,000, and 1,000,000.</p>
+              </article>
+              <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Verification math</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">For every personalized record, the Worker encodes <code className="rounded bg-muted px-1 text-xs">index · name · email · subject · body</code>, then updates one deterministic hash:</p>
+                <pre className="mt-3 overflow-x-auto rounded-lg border bg-background p-4 text-xs leading-6 text-foreground"><code>{"hash ^= byte\nhash = (hash × 0x01000193) mod 2³²"}</code></pre>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">The checksum changes when the content changes, making the response independently comparable without persisting the audience.</p>
+              </article>
+              <article className="min-w-0 rounded-xl border bg-muted/20 p-5">
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Safety boundary</p>
+                <p className="mt-3 text-sm leading-6 text-muted-foreground">This release is rehearsal-only: no recipient list, campaign history, queue, or database is written. The “Send test” action remains disabled until an explicitly configured, binding-locked destination and operator authorization exist.</p>
+              </article>
+            </div>
           </section>
         </section>
 
