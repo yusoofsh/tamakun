@@ -84,17 +84,17 @@ export default function App() {
           </Badge>
         </header>
 
-        <section className="grid flex-1 content-center gap-8 py-12 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16">
-          <div className="max-w-xl">
+        <section className="flex flex-1 flex-col gap-10 py-12">
+          <div className="max-w-4xl">
             <p className="mb-4 text-sm font-medium text-muted-foreground">One million synthetic recipients. Zero sends.</p>
-            <h1 className="text-4xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl">
+            <h1 className="max-w-3xl text-4xl font-semibold tracking-[-0.04em] text-balance sm:text-5xl lg:text-6xl">
               Prove your message before it leaves the building.
             </h1>
-            <p className="mt-5 max-w-lg text-base leading-7 text-muted-foreground">
+            <p className="mt-5 max-w-2xl text-base leading-7 text-muted-foreground">
               Personalize a deterministic audience in one Worker invocation, then inspect measurable proof without storing a single recipient.
             </p>
 
-            <div className="mt-8 grid gap-3 sm:grid-cols-3">
+            <div className="mt-8 grid max-w-3xl gap-3 sm:grid-cols-3">
               {[
                 [FlaskConical, "Synthetic", "No real contacts"],
                 [Gauge, "Measurable", "Checksum proof"],
@@ -109,19 +109,20 @@ export default function App() {
             </div>
           </div>
 
-          <div className="grid gap-4">
-            <Card className="border-border/80 shadow-sm">
+          <form className="flex flex-col gap-6" onSubmit={(event) => { event.preventDefault(); void handleDryRun() }}>
+            <section aria-labelledby="compose-heading">
+              <Card className="border-border/80 shadow-sm">
               <CardHeader>
                 <div className="flex items-start justify-between gap-4">
                   <div>
-                    <CardTitle>Compose a rehearsal</CardTitle>
+                    <CardTitle id="compose-heading">Compose</CardTitle>
                     <CardDescription className="mt-1">Use the exact <code className="rounded bg-muted px-1 py-0.5 text-xs">{'{{name}}'}</code> token for personalization.</CardDescription>
                   </div>
                   <Badge variant="outline" className="shrink-0">1,000,000 rows</Badge>
                 </div>
               </CardHeader>
               <CardContent>
-                <form className="flex flex-col gap-5" onSubmit={(event) => { event.preventDefault(); void handleDryRun() }}>
+                <div className="flex flex-col gap-5">
                   <FieldGroup>
                     <Field data-invalid={Boolean(error?.fields?.subject)}>
                       <FieldLabel htmlFor="subject">Subject</FieldLabel>
@@ -134,26 +135,17 @@ export default function App() {
                       {error?.fields?.body ? <FieldError>{error.fields.body}</FieldError> : <FieldDescription>1–5,000 characters · must include {'{{name}}'}</FieldDescription>}
                     </Field>
                   </FieldGroup>
-                  <div className="flex flex-col gap-3 sm:flex-row">
-                    <Button type="submit" size="lg" className="flex-1" isDisabled={busy}>
-                      {busy ? <Spinner data-icon="inline-start" /> : <FlaskConical data-icon="inline-start" />}
-                      {busy ? "Processing 1,000,000 recipients…" : "Run dry run"}
-                      {!busy && <ArrowRight data-icon="inline-end" />}
-                    </Button>
-                    <Button type="button" variant="outline" size="lg" isDisabled aria-label="Email not configured">
-                      <LockKeyhole data-icon="inline-start" />
-                      Email not configured
-                    </Button>
-                  </div>
-                </form>
+                </div>
               </CardContent>
-            </Card>
+              </Card>
+            </section>
 
-            <Card className="overflow-hidden border-border/80 shadow-sm">
+            <section aria-labelledby="preview-heading">
+              <Card className="overflow-hidden border-border/80 shadow-sm">
               <CardHeader className="pb-4">
                 <div className="flex items-center justify-between gap-4">
                   <div>
-                    <CardTitle className="text-base">Live preview</CardTitle>
+                    <CardTitle id="preview-heading">Preview</CardTitle>
                     <CardDescription>Rendered with a neutral example recipient.</CardDescription>
                   </div>
                   <Badge variant="secondary">Test Customer</Badge>
@@ -166,25 +158,44 @@ export default function App() {
                   <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{previewBody || "Your message body"}</p>
                 </div>
               </CardContent>
-            </Card>
+              </Card>
+            </section>
 
-            {error && !error.fields && (
-              <Alert variant="destructive" role="alert">
-                <AlertTitle>{error.code}</AlertTitle>
-                <AlertDescription>{error.message}</AlertDescription>
-              </Alert>
-            )}
-
-            {result && (
-              <Card aria-live="polite" className="border-primary/20 bg-primary/[0.03] shadow-sm">
+            <section aria-labelledby="run-heading">
+              <Card className="border-border/80 shadow-sm">
                 <CardHeader>
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 aria-hidden="true" className="size-5 text-primary" />
-                    <CardTitle className="text-base">Dry run complete</CardTitle>
-                  </div>
-                  <CardDescription>Every synthetic recipient was personalized in this invocation.</CardDescription>
+                  <CardTitle id="run-heading">Run &amp; result</CardTitle>
+                  <CardDescription>Process the complete synthetic audience and inspect the proof returned by the Worker.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-5">
+                  <div className="flex flex-col gap-3 sm:flex-row">
+                    <Button type="submit" size="lg" className="flex-1" isDisabled={busy}>
+                      {busy ? <Spinner data-icon="inline-start" /> : <FlaskConical data-icon="inline-start" />}
+                      {busy ? "Processing 1,000,000 recipients…" : "Run dry run"}
+                      {!busy && <ArrowRight data-icon="inline-end" />}
+                    </Button>
+                    <Button type="button" variant="outline" size="lg" isDisabled aria-label="Email not configured">
+                      <LockKeyhole data-icon="inline-start" />
+                      Email not configured
+                    </Button>
+                  </div>
+
+                  {error && !error.fields && (
+                    <Alert variant="destructive" role="alert">
+                      <AlertTitle>{error.code}</AlertTitle>
+                      <AlertDescription>{error.message}</AlertDescription>
+                    </Alert>
+                  )}
+
+                  {result && (
+                    <div aria-live="polite" className="flex flex-col gap-5 rounded-xl border border-primary/20 bg-primary/[0.03] p-5">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 aria-hidden="true" className="size-5 text-primary" />
+                          <h3 className="text-base font-semibold">Dry run complete</h3>
+                        </div>
+                        <p className="mt-1 text-sm text-muted-foreground">Every synthetic recipient was personalized in this invocation.</p>
+                      </div>
                   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
                       ["Processed", formatNumber(result.processed)],
@@ -198,10 +209,12 @@ export default function App() {
                     <p className="text-xs font-medium text-muted-foreground">Samples</p>
                     {result.samples.map((sample) => <div key={sample.index} className="flex flex-col gap-1 rounded-lg border bg-background/80 p-3 text-xs sm:flex-row sm:items-center sm:justify-between"><span className="font-medium">#{formatNumber(sample.index)} · {sample.name}</span><span className="text-muted-foreground">{sample.email}</span></div>)}
                   </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
-            )}
-          </div>
+            </section>
+          </form>
         </section>
 
         <footer className="flex flex-col gap-2 border-t pt-5 text-xs text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
