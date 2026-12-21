@@ -26,3 +26,9 @@ worker-configuration.d.ts
 *.njsproj
 *.sln
 *.sw?
+
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+.cloudflare/
